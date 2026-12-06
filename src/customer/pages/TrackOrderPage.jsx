@@ -235,18 +235,11 @@ export default function TrackOrderPage() {
 
                         {/* Content */}
                         <div className="flex-1 pb-8">
-                          <h3 className={`font-semibold ${
+                          <h3 className={`font-semibold text-lg ${
                             step.completed ? 'text-gray-900' : 'text-gray-400'
                           }`}>
                             {step.label}
                           </h3>
-                          {step.date && (
-                            <p className={`text-sm ${
-                              step.completed ? 'text-gray-600' : 'text-gray-400'
-                            }`}>
-                              {formatDate(step.date)}
-                            </p>
-                          )}
                         </div>
                       </div>
                     ))}
