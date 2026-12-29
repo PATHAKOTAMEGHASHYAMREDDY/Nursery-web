@@ -62,7 +62,7 @@ const BannersPage = () => {
       return;
     }
 
-    if (!editingBanner && !imageFile) {
+    if (!imageFile && !imagePreview) {
       toast.showToast('Image is required', 'error');
       return;
     }
@@ -352,7 +352,6 @@ const BannersPage = () => {
                       onChange={handleImageChange}
                     />
                   </label>
-                  <p className="hidden sm:inline">or drag and drop</p>
                 </div>
                 <p className="text-xs text-gray-500">PNG, JPG, GIF up to 5MB</p>
               </div>
@@ -450,8 +449,6 @@ const BannersPage = () => {
           </div>
         </form>
       </Modal>
-
-      <ConfirmModal {...confirmState} />
     </div>
   );
 };

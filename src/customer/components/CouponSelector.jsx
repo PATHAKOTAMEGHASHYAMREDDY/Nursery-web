@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { getActiveCoupons, validateCoupon } from '../../shared/services/couponService';
-import { formatCurrency } from '../../shared/utils/formatters';
+import { formatCurrency, formatDate } from '../../shared/utils/formatters';
+import { pluralize } from '../../shared/utils/product';
 import Button from '../../shared/components/Button';
 
 const CouponSelector = ({ orderAmount, onApplyCoupon, appliedCoupon }) => {
@@ -71,9 +72,9 @@ const CouponSelector = ({ orderAmount, onApplyCoupon, appliedCoupon }) => {
 
   const formatDiscount = (coupon) => {
     if (coupon.discount_type === 'percentage') {
-      return `${coupon.discount_value}% OFF${coupon.max_discount ? ` (Max ₹${coupon.max_discount})` : ''}`;
+      return `${Number(coupon.discount_value)}% OFF${coupon.max_discount ? ` (Max ${formatCurrency(coupon.max_discount)})` : ''}`;
     }
-    return `₹${coupon.discount_value} OFF`;
+    return `${formatCurrency(coupon.discount_value)} OFF`;
   };
 
   return (
@@ -84,7 +85,7 @@ const CouponSelector = ({ orderAmount, onApplyCoupon, appliedCoupon }) => {
           <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
           </svg>
-          <h3 className="font-semibold text-gray-900">Apply Coupon</h3>
+          <h3 className="text-base font-semibold text-gray-900">Apply Coupon</h3>
         </div>
         <button
           onClick={() => setDropdownOpen(!dropdownOpen)}
@@ -128,7 +129,7 @@ const CouponSelector = ({ orderAmount, onApplyCoupon, appliedCoupon }) => {
               setError('');
             }}
             placeholder="Enter coupon code"
-            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 font-mono"
+            className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 font-mono"
             disabled={applying}
           />
           <Button
@@ -166,7 +167,7 @@ const CouponSelector = ({ orderAmount, onApplyCoupon, appliedCoupon }) => {
           ) : (
             <div className="space-y-3 max-h-64 overflow-y-auto">
               {coupons.map((coupon) => {
-                const isEligible = orderAmount >= (coupon.min_order_value || 0);
+                const isEligible = orderAmount >= Number(coupon.min_order_value || 0);
                 const isLimitReached = coupon.usage_limit && coupon.used_count >= coupon.usage_limit;
 
                 return (
@@ -199,10 +200,10 @@ const CouponSelector = ({ orderAmount, onApplyCoupon, appliedCoupon }) => {
                           )}
                           {coupon.usage_limit && (
                             <p>
-                              {coupon.usage_limit - coupon.used_count} uses left
+                              {pluralize(coupon.usage_limit - coupon.used_count, 'use')} left
                             </p>
                           )}
-                          <p>Valid till: {new Date(coupon.valid_to).toLocaleDateString()}</p>
+                          <p>Valid till: {formatDate(coupon.valid_to)}</p>
                         </div>
                       </div>
                       
@@ -210,7 +211,7 @@ const CouponSelector = ({ orderAmount, onApplyCoupon, appliedCoupon }) => {
                         onClick={() => handleApplyCoupon(coupon.code)}
                         variant={isEligible && !isLimitReached ? 'primary' : 'outline'}
                         size="sm"
-                        disabled={!isEligible || isLimitReached || applying || appliedCoupon}
+                        disabled={!isEligible || !!isLimitReached || applying || !!appliedCoupon}
                       >
                         {appliedCoupon?.code === coupon.code
                           ? 'Applied'

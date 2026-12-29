@@ -10,7 +10,7 @@ const VendorLayout = ({ children }) => {
 
   return (
     <NotificationProvider>
-      <div className="flex h-screen bg-secondary-50">
+      <div className="vendor-area flex h-screen bg-gray-50">
         {/* Sidebar */}
         <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
 

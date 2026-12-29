@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useToast } from '../../shared/context/ToastContext';
+import { pluralize } from '../../shared/utils/product';
 import { useConfirm } from '../../shared/hooks/useConfirm';
 import { vendorService } from '../../shared/services/vendorService';
 import Button from '../../shared/components/Button';
@@ -36,7 +37,7 @@ export default function CategoriesPage() {
       const response = await vendorService.getVendorCategories();
       setCategories(response.categories || []);
     } catch (error) {
-      showToast('Failed to load categories', 'error');
+      showToast(error.message || 'Failed to load categories', 'error');
     } finally {
       setLoading(false);
     }
@@ -150,6 +151,8 @@ export default function CategoriesPage() {
       // Add image file if selected
       if (imageFile) {
         submitData.append('image', imageFile);
+      } else if (editingCategory?.image_url && !imagePreview) {
+        submitData.append('remove_image', 'true');
       }
 
       if (editingCategory) {
@@ -163,7 +166,7 @@ export default function CategoriesPage() {
       setIsModalOpen(false);
       fetchCategories();
     } catch (error) {
-      showToast(error.response?.data?.message || 'Operation failed', 'error');
+      showToast(error.message || 'Operation failed', 'error');
     } finally {
       setSaving(false);
     }
@@ -183,7 +186,7 @@ export default function CategoriesPage() {
       showToast('Category deleted successfully', 'success');
       fetchCategories();
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to delete category', 'error');
+      showToast(error.message || 'Failed to delete category', 'error');
     }
   };
 
@@ -250,7 +253,7 @@ export default function CategoriesPage() {
 
               <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                 <span className="text-sm text-gray-600">
-                  {category.product_count} products
+                  {pluralize(category.product_count, 'product')}
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -261,7 +264,8 @@ export default function CategoriesPage() {
                   </button>
                   <button
                     onClick={() => handleDelete(category.category_id, category.name)}
-                    className="text-sm text-red-600 hover:text-red-700 font-medium"
+                    className="text-sm text-red-600 hover:text-red-700 font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                    title={parseInt(category.product_count) > 0 ? 'Move or delete its products first' : undefined}
                     disabled={parseInt(category.product_count) > 0}
                   >
                     Delete

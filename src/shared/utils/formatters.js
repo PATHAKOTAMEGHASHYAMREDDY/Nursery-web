@@ -34,6 +34,12 @@ export const formatDate = (date, options = {}) => {
 };
 
 /**
+ * The date in India as YYYY-MM-DD, the format a date input needs
+ */
+export const toDateInputValue = (date) =>
+  date ? new Intl.DateTimeFormat('en-CA', { timeZone: TIMEZONE }).format(new Date(date)) : '';
+
+/**
  * Format date with time
  */
 export const formatDateTime = (date) => {
@@ -59,11 +65,12 @@ export const formatPhoneNumber = (phone) => {
  * Format weight
  */
 export const formatWeight = (weightKg) => {
-  if (!weightKg) return '';
-  if (weightKg < 1) {
-    return `${(weightKg * 1000).toFixed(0)}g`;
+  const weight = Number(weightKg);
+  if (!weight) return '';
+  if (weight < 1) {
+    return `${(weight * 1000).toFixed(0)} g`;
   }
-  return `${weightKg.toFixed(2)}kg`;
+  return `${Number(weight.toFixed(2))} kg`;
 };
 
 /**

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../shared/context/ToastContext';
+import { useListLoader, safePagination } from '../../shared/hooks/useListLoader';
 import { useConfirm } from '../../shared/hooks/useConfirm';
 import { vendorService } from '../../shared/services/vendorService';
 import Button from '../../shared/components/Button';
@@ -30,10 +31,6 @@ export default function ProductsPage() {
     fetchCategories();
   }, []);
 
-  useEffect(() => {
-    fetchProducts();
-  }, [pagination.page, filters]);
-
   const fetchCategories = async () => {
     try {
       const response = await vendorService.getVendorCategories();
@@ -43,7 +40,7 @@ export default function ProductsPage() {
     }
   };
 
-  const fetchProducts = async () => {
+  const fetchProducts = async (isCurrent = () => true) => {
     setLoading(true);
     try {
       const params = {
@@ -54,12 +51,14 @@ export default function ProductsPage() {
       };
 
       const response = await vendorService.getVendorProducts(params);
+      if (!isCurrent()) return;
       setProducts(response.products || []);
-      setPagination(prev => ({ ...prev, ...response.pagination }));
+      setPagination(safePagination(response.pagination));
     } catch (error) {
-      showToast('Failed to load products', 'error');
+      if (!isCurrent()) return;
+      showToast(error.message || 'Failed to load products', 'error');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
@@ -79,7 +78,7 @@ export default function ProductsPage() {
       showToast('Product deleted successfully', 'success');
       fetchProducts();
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to delete product', 'error');
+      showToast(error.message || 'Failed to delete product', 'error');
     }
   };
 
@@ -87,6 +86,8 @@ export default function ProductsPage() {
     setFilters(prev => ({ ...prev, [key]: value }));
     setPagination(prev => ({ ...prev, page: 1 }));
   };
+
+  useListLoader(fetchProducts, [pagination.page, filters], filters.search ? 300 : 0);
 
   return (
     <div className="p-6">
@@ -136,7 +137,10 @@ export default function ProductsPage() {
             <option value="inactive">Inactive</option>
           </select>
 
-          <Button variant="outline" onClick={() => setFilters({ search: '', category: '', status: 'all' })}>
+          <Button variant="outline" onClick={() => {
+            setFilters({ search: '', category: '', status: 'all' });
+            setPagination(prev => ({ ...prev, page: 1 }));
+          }}>
             Clear Filters
           </Button>
         </div>
@@ -157,7 +161,9 @@ export default function ProductsPage() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
           </svg>
           <h3 className="text-lg font-medium text-gray-900 mb-2">No products found</h3>
-          <p className="text-gray-600 mb-4">Get started by adding your first product</p>
+          <p className="text-gray-600 mb-4">{filters.search || filters.category || filters.status !== 'all'
+              ? 'Try adjusting your filters'
+              : 'Get started by adding your first product'}</p>
           <Link to="/vendor/products/add">
             <Button variant="primary">Add Product</Button>
           </Link>
@@ -211,9 +217,6 @@ export default function ProductsPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="font-medium text-gray-900 truncate">{product.name}</p>
-                            {product.sku && (
-                              <p className="text-sm text-gray-500">SKU: {product.sku}</p>
-                            )}
                           </div>
                         </div>
                       </td>

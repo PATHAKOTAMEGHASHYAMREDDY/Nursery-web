@@ -1,50 +1,45 @@
-export const ORDER_STATUS = {
-  PENDING_PAYMENT: 'pending_payment',
-  PAID: 'paid',
-  PROCESSING: 'processing',
-  PACKED: 'packed',
-  SHIPPED: 'shipped',
-  DELIVERED: 'delivered',
-  CANCELLED: 'cancelled',
-};
+/** One place for order status names and badge colours, used by the shop and the vendor pages */
 
 export const ORDER_STATUS_LABELS = {
-  [ORDER_STATUS.PENDING_PAYMENT]: 'Pending Payment',
-  [ORDER_STATUS.PAID]: 'Paid',
-  [ORDER_STATUS.PROCESSING]: 'Processing',
-  [ORDER_STATUS.PACKED]: 'Packed',
-  [ORDER_STATUS.SHIPPED]: 'Shipped',
-  [ORDER_STATUS.DELIVERED]: 'Delivered',
-  [ORDER_STATUS.CANCELLED]: 'Cancelled',
+  pending: 'Pending',
+  confirmed: 'Confirmed',
+  paid: 'Paid',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
 };
 
-export const ORDER_STATUS_COLORS = {
-  [ORDER_STATUS.PENDING_PAYMENT]: 'warning',
-  [ORDER_STATUS.PAID]: 'info',
-  [ORDER_STATUS.PROCESSING]: 'info',
-  [ORDER_STATUS.PACKED]: 'info',
-  [ORDER_STATUS.SHIPPED]: 'info',
-  [ORDER_STATUS.DELIVERED]: 'success',
-  [ORDER_STATUS.CANCELLED]: 'danger',
+const STATUS_COLORS = {
+  pending: 'bg-yellow-100 text-yellow-800',
+  confirmed: 'bg-blue-100 text-blue-800',
+  paid: 'bg-teal-100 text-teal-800',
+  shipped: 'bg-indigo-100 text-indigo-800',
+  delivered: 'bg-green-100 text-green-800',
+  cancelled: 'bg-red-100 text-red-800',
 };
 
-export const PAYMENT_STATUS = {
-  PENDING: 'pending',
-  COMPLETED: 'completed',
-  FAILED: 'failed',
-  REFUNDED: 'refunded',
+const PAYMENT_COLORS = {
+  pending: 'bg-yellow-100 text-yellow-800',
+  completed: 'bg-green-100 text-green-800',
+  success: 'bg-green-100 text-green-800',
+  failed: 'bg-red-100 text-red-800',
+  refund_pending: 'bg-orange-100 text-orange-800',
+  refunded: 'bg-gray-100 text-gray-800',
 };
 
-export const PAYMENT_STATUS_LABELS = {
-  [PAYMENT_STATUS.PENDING]: 'Pending',
-  [PAYMENT_STATUS.COMPLETED]: 'Completed',
-  [PAYMENT_STATUS.FAILED]: 'Failed',
-  [PAYMENT_STATUS.REFUNDED]: 'Refunded',
+const FALLBACK_COLOR = 'bg-gray-100 text-gray-800';
+
+export const ORDER_STATUS_OPTIONS = Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
+
+/** "refund_pending" -> "Refund pending" */
+export const readableStatus = (status) => {
+  const text = String(status || '').replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-export const PAYMENT_STATUS_COLORS = {
-  [PAYMENT_STATUS.PENDING]: 'warning',
-  [PAYMENT_STATUS.COMPLETED]: 'success',
-  [PAYMENT_STATUS.FAILED]: 'danger',
-  [PAYMENT_STATUS.REFUNDED]: 'info',
-};
+export const orderStatusLabel = (status) => ORDER_STATUS_LABELS[status] || readableStatus(status);
+export const orderStatusColor = (status) => STATUS_COLORS[status] || FALLBACK_COLOR;
+export const paymentStatusColor = (status) => PAYMENT_COLORS[status] || FALLBACK_COLOR;

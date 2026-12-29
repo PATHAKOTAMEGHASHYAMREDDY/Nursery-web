@@ -99,7 +99,6 @@ export const API_ENDPOINTS = {
   CART_VALIDATE: '/cart/validate',
   
   // Customer Auth
-  CUSTOMER_REGISTER: '/customer/auth/register',
   CUSTOMER_LOGIN: '/customer/auth/login',
   CUSTOMER_FORGOT_PASSWORD: '/customer/auth/forgot-password',
   CUSTOMER_RESET_PASSWORD: '/customer/auth/reset-password',

@@ -2,13 +2,16 @@ import PropTypes from 'prop-types';
 import { formatCurrency } from '../utils/formatters';
 
 const PriceDisplay = ({ 
-  price, 
-  originalPrice = null, 
+  price: rawPrice,
+  originalPrice: rawOriginalPrice = null,
   size = 'md', 
   showDiscount = true,
   className = '' 
 }) => {
-  const hasDiscount = originalPrice && originalPrice > price;
+  // Prices from the API can be text, and text compares wrongly ("99" > "100")
+  const price = Number(rawPrice) || 0;
+  const originalPrice = Number(rawOriginalPrice) || 0;
+  const hasDiscount = originalPrice > price;
   const discountPercent = hasDiscount 
     ? Math.round(((originalPrice - price) / originalPrice) * 100) 
     : 0;
@@ -21,7 +24,7 @@ const PriceDisplay = ({
   };
 
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${className}`}>
       <span className={`${sizes[size]} font-bold text-green-600`}>
         {formatCurrency(price)}
       </span>
@@ -33,7 +36,7 @@ const PriceDisplay = ({
           </span>
           
           {showDiscount && (
-            <span className="text-xs font-semibold text-white bg-red-500 px-2 py-1 rounded">
+            <span className="text-xs font-semibold text-white bg-red-500 px-2 py-0.5 rounded-full">
               {discountPercent}% OFF
             </span>
           )}

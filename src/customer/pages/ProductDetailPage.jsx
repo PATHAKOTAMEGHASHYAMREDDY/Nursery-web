@@ -2,21 +2,42 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import CustomerLayout from '../layouts/CustomerLayout';
 import ImageGallery from '../components/ImageGallery';
+import ProductReviews from '../components/ProductReviews';
 import QuantitySelector from '../components/QuantitySelector';
 import Breadcrumbs from '../../shared/components/Breadcrumbs';
 import PriceDisplay from '../../shared/components/PriceDisplay';
 import RatingStars from '../../shared/components/RatingStars';
+import ShareButtons from '../../shared/components/ShareButtons';
 import StockBadge from '../../shared/components/StockBadge';
 import Loader from '../../shared/components/Loader';
 import Button from '../../shared/components/Button';
 import { getProductBySlug, getRelatedProducts } from '../../shared/services/productService';
 import { useCart } from '../../shared/hooks/useCart';
 import { useToast } from '../../shared/hooks/useToast';
+import { useWishlist } from '../../shared/hooks/useWishlist';
+import { formatWeight } from '../../shared/utils/formatters';
+import {
+  getOriginalPrice,
+  getPrice,
+  pluralize,
+  showPlaceholder,
+  PLACEHOLDER_IMAGE,
+} from '../../shared/utils/product';
+
+/** Rows for the Specifications tab, built from the product's own details */
+const getSpecifications = (product) =>
+  [
+    ['Height', Number(product.height_cm) > 0 && `${Number(product.height_cm)} cm`],
+    ['Bag size', product.bag_size],
+    ['Weight', formatWeight(product.weight_kg)],
+    ['Plant care', product.plant_care],
+  ].filter(([, value]) => value);
 
 const ProductDetailPage = () => {
   const { slug } = useParams();
   const { addToCart } = useCart();
-  const toast = useToast();
+  const { isInWishlist, toggleWishlist } = useWishlist();
+  const { showToast } = useToast();
 
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -26,44 +47,48 @@ const ProductDetailPage = () => {
   const [addingToCart, setAddingToCart] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchProduct = async () => {
       setLoading(true);
+      setProduct(null);
+      setRelatedProducts([]);
+      setQuantity(1);
+      setSelectedTab('description');
       try {
         const response = await getProductBySlug(slug);
+        if (cancelled) return;
         setProduct(response.product);
 
         // Fetch related products
         if (response.product?.id) {
           try {
             const relatedResponse = await getRelatedProducts(response.product.id, 4);
-            setRelatedProducts(relatedResponse.products || []);
+            if (!cancelled) setRelatedProducts(relatedResponse.products || []);
           } catch (error) {
             console.error('Error fetching related products:', error);
           }
         }
       } catch (error) {
-        toast.showToast(error.message || 'Failed to load product', 'error');
+        if (!cancelled) showToast(error.message || 'Failed to load product', 'error');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchProduct();
     window.scrollTo(0, 0);
-  }, [slug, toast]);
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, showToast]);
 
   const handleAddToCart = async () => {
     setAddingToCart(true);
-    try {
-      // Pass the whole product object with quantity
-      // addToCart already shows toast internally
-      addToCart(product, quantity);
-      setQuantity(1);
-    } catch (error) {
-      toast.showToast(error.message || 'Failed to add to cart', 'error');
-    } finally {
-      setAddingToCart(false);
-    }
+    // addToCart shows its own message
+    const added = await addToCart(product, quantity);
+    if (added) setQuantity(1);
+    setAddingToCart(false);
   };
 
   if (loading) {
@@ -90,7 +115,9 @@ const ProductDetailPage = () => {
     );
   }
 
-  const isOutOfStock = product.stock_quantity === 0;
+  const isOutOfStock = !product.stock_quantity;
+  const inWishlist = isInWishlist(product.id);
+  const specifications = getSpecifications(product);
   const breadcrumbs = [
     { label: 'Products', path: '/products' },
     { label: product.category_name || 'Category', path: `/category/${product.category_slug}` },
@@ -109,7 +136,7 @@ const ProductDetailPage = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Image Gallery */}
               <div>
-                <ImageGallery images={product.images || []} productName={product.name} />
+                <ImageGallery key={product.id} images={product.images || []} productName={product.name} />
               </div>
 
               {/* Product Info */}
@@ -134,20 +161,15 @@ const ProductDetailPage = () => {
                     count={product.review_count || 0}
                   />
                   <span className="text-sm text-gray-600">
-                    {product.review_count || 0} {product.review_count === 1 ? 'Review' : 'Reviews'}
+                    {pluralize(product.review_count, 'Review')}
                   </span>
                 </div>
-
-                {/* SKU */}
-                {product.sku && (
-                  <p className="text-sm text-gray-500 mb-4">SKU: {product.sku}</p>
-                )}
 
                 {/* Price */}
                 <div className="mb-6">
                   <PriceDisplay
-                    price={parseFloat(product.sale_price) || parseFloat(product.mrp)}
-                    originalPrice={product.sale_price && parseFloat(product.sale_price) < parseFloat(product.mrp) ? parseFloat(product.mrp) : null}
+                    price={getPrice(product)}
+                    originalPrice={getOriginalPrice(product)}
                     size="xl"
                   />
                 </div>
@@ -156,13 +178,6 @@ const ProductDetailPage = () => {
                 <div className="mb-6">
                   <StockBadge stock={product.stock_quantity || 0} size="lg" />
                 </div>
-
-                {/* Short Description */}
-                {product.short_description && (
-                  <p className="text-gray-700 mb-6 leading-relaxed">
-                    {product.short_description}
-                  </p>
-                )}
 
                 {/* Quantity Selector */}
                 {!isOutOfStock && (
@@ -224,8 +239,19 @@ const ProductDetailPage = () => {
                     )}
                   </Button>
 
-                  <button className="px-6 py-4 border-2 border-green-600 text-green-600 rounded-md hover:bg-green-50 transition-colors font-semibold">
-                    <svg className="w-6 h-6 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <button
+                    type="button"
+                    onClick={() => toggleWishlist(product)}
+                    aria-pressed={inWishlist}
+                    aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
+                    title={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
+                    className={`px-6 py-4 border-2 rounded-md transition-colors font-semibold ${
+                      inWishlist
+                        ? 'border-red-500 text-red-500 hover:bg-red-50'
+                        : 'border-green-600 text-green-600 hover:bg-green-50'
+                    }`}
+                  >
+                    <svg className="w-6 h-6 mx-auto" fill={inWishlist ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -251,23 +277,7 @@ const ProductDetailPage = () => {
                   )}
                   <div className="flex items-center gap-2">
                     <span className="text-gray-600 font-medium">Share:</span>
-                    <div className="flex gap-2">
-                      <button className="text-gray-500 hover:text-green-600">
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                        </svg>
-                      </button>
-                      <button className="text-gray-500 hover:text-green-600">
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z" />
-                        </svg>
-                      </button>
-                      <button className="text-gray-500 hover:text-green-600">
-                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
-                        </svg>
-                      </button>
-                    </div>
+                    <ShareButtons text={product.name} />
                   </div>
                 </div>
               </div>
@@ -275,10 +285,10 @@ const ProductDetailPage = () => {
           </div>
 
           {/* Product Details Tabs */}
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
+          <div className="bg-white rounded-lg shadow-sm p-4 sm:p-6 mb-8">
             {/* Tab Headers */}
-            <div className="border-b mb-6">
-              <div className="flex gap-8">
+            <div className="border-b mb-6 overflow-x-auto scrollbar-hide">
+              <div className="flex gap-5 sm:gap-8 text-sm sm:text-base whitespace-nowrap">
                 <button
                   onClick={() => setSelectedTab('description')}
                   className={`pb-4 font-semibold transition-colors ${
@@ -324,13 +334,13 @@ const ProductDetailPage = () => {
 
               {selectedTab === 'specifications' && (
                 <div className="space-y-3">
-                  {product.specifications ? (
+                  {specifications.length > 0 ? (
                     <table className="w-full">
                       <tbody className="divide-y">
-                        {Object.entries(product.specifications).map(([key, value]) => (
-                          <tr key={key}>
-                            <td className="py-3 text-gray-600 font-medium capitalize">{key}</td>
-                            <td className="py-3 text-gray-900">{value}</td>
+                        {specifications.map(([label, value]) => (
+                          <tr key={label}>
+                            <td className="py-3 pr-4 text-gray-600 font-medium align-top w-1/3">{label}</td>
+                            <td className="py-3 text-gray-900 whitespace-pre-line">{value}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -342,11 +352,7 @@ const ProductDetailPage = () => {
               )}
 
               {selectedTab === 'reviews' && (
-                <div>
-                  <p className="text-gray-600 text-center py-8">
-                    Reviews section coming soon!
-                  </p>
-                </div>
+                <ProductReviews key={product.id} productId={product.id} />
               )}
             </div>
           </div>
@@ -355,17 +361,18 @@ const ProductDetailPage = () => {
           {relatedProducts.length > 0 && (
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-6">Related Products</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
                 {relatedProducts.map((relatedProduct) => (
                   <Link
                     key={relatedProduct.id}
                     to={`/products/${relatedProduct.slug}`}
-                    className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow"
+                    className="bg-white rounded-2xl ring-1 ring-border-light shadow-sm overflow-hidden hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
                   >
                     <div className="aspect-square bg-gray-100">
                       <img
-                        src={relatedProduct.image_url || 'https://via.placeholder.com/300'}
+                        src={relatedProduct.image_url || PLACEHOLDER_IMAGE}
                         alt={relatedProduct.name}
+                        onError={showPlaceholder}
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -374,8 +381,8 @@ const ProductDetailPage = () => {
                         {relatedProduct.name}
                       </h3>
                       <PriceDisplay 
-                        price={parseFloat(relatedProduct.sale_price) || parseFloat(relatedProduct.mrp)} 
-                        originalPrice={relatedProduct.sale_price && parseFloat(relatedProduct.sale_price) < parseFloat(relatedProduct.mrp) ? parseFloat(relatedProduct.mrp) : null}
+                        price={getPrice(relatedProduct)}
+                        originalPrice={getOriginalPrice(relatedProduct)}
                         size="md" 
                       />
                     </div>

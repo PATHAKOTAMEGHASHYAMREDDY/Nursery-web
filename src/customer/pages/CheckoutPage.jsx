@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import CustomerLayout from '../layouts/CustomerLayout';
 import CheckoutStepper from '../components/CheckoutStepper';
@@ -13,14 +13,17 @@ import { useToast } from '../../shared/hooks/useToast';
 import { useConfirm } from '../../shared/hooks/useConfirm';
 import { useCheckout } from '../../shared/context/CheckoutContext';
 import { getAddresses, createAddress, updateAddress, deleteAddress } from '../../shared/services/addressService';
-import { createRazorpayOrder, placeOrder, getShippingRate } from '../../shared/services/checkoutService';
+import { calculateTotal, createRazorpayOrder, placeOrder } from '../../shared/services/checkoutService';
 import { displayRazorpay } from '../../shared/utils/razorpay';
 import { formatCurrency } from '../../shared/utils/formatters';
+import { getPrice, showPlaceholder, PLACEHOLDER_IMAGE } from '../../shared/utils/product';
+
+const NO_TOTALS = { subtotal: 0, discount: 0, shipping: 0, tax: 0, total: 0 };
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
-  const { cartItems, subtotal, cartCount, clearCart } = useCart();
-  const toast = useToast();
+  const { cartItems, subtotal, cartCount, clearCart, loading: cartLoading } = useCart();
+  const { showToast } = useToast();
   const { confirmState, confirm } = useConfirm();
   const { currentStep, selectedAddress, selectAddress, nextStep, prevStep } = useCheckout();
 
@@ -30,108 +33,132 @@ const CheckoutPage = () => {
   const [editingAddress, setEditingAddress] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [processingPayment, setProcessingPayment] = useState(false);
-  const [orderPlaced, setOrderPlaced] = useState(false); // Flag to prevent redirect after order
-  const [shippingRate, setShippingRate] = useState(0);
-  const [loadingShipping, setLoadingShipping] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const orderPlaced = useRef(false); // Prevents the "cart is empty" redirect after the order
 
-  // Order calculations
-  const discount = appliedCoupon?.discount_amount || 0;
-  const shipping = shippingRate;
-  const tax = (subtotal - discount) * 0.18; // 18% GST
-  const total = subtotal - discount + shipping + tax;
+  // Totals come from the server, so this page always shows what will be charged
+  const [totals, setTotals] = useState(NO_TOTALS);
+  const [totalsError, setTotalsError] = useState('');
+  const [shippingUnavailable, setShippingUnavailable] = useState(false);
+  const [calculating, setCalculating] = useState(true);
 
+  const couponCode = appliedCoupon?.code || null;
+  const items = useMemo(
+    () => cartItems.map((item) => ({ productId: item.productId || item.id, quantity: item.quantity })),
+    [cartItems]
+  );
+  const readyToPay = !!selectedAddress && !calculating && !totalsError;
+
+  // Go back to the cart when there is nothing to order
   useEffect(() => {
-    // Don't redirect if we're processing payment or order was just placed
-    if (processingPayment || orderPlaced) {
-      return;
-    }
-    
-    // Redirect if cart is empty
-    if (cartCount === 0) {
-      toast.showToast('Your cart is empty', 'error');
+    if (!cartLoading && cartCount === 0 && !processingPayment && !orderPlaced.current) {
+      showToast('Your cart is empty', 'error');
       navigate('/cart');
-      return;
     }
+  }, [cartLoading, cartCount, processingPayment, navigate, showToast]);
 
-    fetchAddresses();
-  }, [cartCount, processingPayment, orderPlaced]);
-
-  // Fetch shipping rate when address is selected
+  // Load saved addresses once
   useEffect(() => {
-    const fetchShippingRate = async () => {
-      if (!selectedAddress || !selectedAddress.state) {
-        setShippingRate(0);
-        return;
-      }
-
-      setLoadingShipping(true);
+    const fetchAddresses = async () => {
       try {
-        const response = await getShippingRate({
-          state_name: selectedAddress.state
-        });
-        
-        // Response structure: { success: true, data: { shipping_rate: 120, state: "..." } }
-        if (response?.data?.shipping_rate !== undefined) {
-          setShippingRate(response.data.shipping_rate);
-        } else {
-          setShippingRate(0);
+        const response = await getAddresses();
+        const addressList = Array.isArray(response?.data) ? response.data : [];
+        setAddresses(addressList);
+
+        // Auto-select default address
+        const defaultAddress = addressList.find((addr) => addr.is_default);
+        if (defaultAddress) {
+          selectAddress(defaultAddress);
         }
       } catch (error) {
-        console.error('Error fetching shipping rate:', error);
-        // Don't show error toast, just set shipping to 0
-        setShippingRate(0);
+        setAddresses([]);
+        showToast(error.message || 'Failed to load addresses', 'error');
       } finally {
-        setLoadingShipping(false);
+        setLoading(false);
       }
     };
 
-    fetchShippingRate();
-  }, [selectedAddress]);
+    fetchAddresses();
+  }, [selectAddress, showToast]);
 
-  const fetchAddresses = async () => {
-    setLoading(true);
-    try {
-      const response = await getAddresses();
-      // Response structure: { success: true, data: [...] }
-      const addressList = Array.isArray(response?.data) ? response.data : [];
-      setAddresses(addressList);
+  // Work out the totals again when the cart, coupon or address changes
+  useEffect(() => {
+    if (cartLoading || items.length === 0 || orderPlaced.current) return undefined;
 
-      // Auto-select default address
-      const defaultAddress = addressList.find((addr) => addr.is_default);
-      if (defaultAddress && !selectedAddress) {
-        selectAddress(defaultAddress);
+    let cancelled = false;
+    const shippingAddressId = selectedAddress?.id;
+
+    const calculate = async () => {
+      setCalculating(true);
+      try {
+        const response = await calculateTotal({ items, couponCode, shippingAddressId });
+        if (cancelled) return;
+        setTotals(response.data);
+        setTotalsError('');
+        setShippingUnavailable(false);
+      } catch (error) {
+        if (cancelled) return;
+
+        // If it works without the coupon, the coupon is the problem: remove it and say why
+        if (couponCode) {
+          const works = await calculateTotal({ items, shippingAddressId }).catch(() => null);
+          if (cancelled) return;
+          if (works) {
+            setAppliedCoupon(null);
+            showToast(error.message || 'This coupon can no longer be used', 'warning');
+            return;
+          }
+        }
+
+        const noShipping = !!error.data?.shippingUnavailable;
+        const fallback = noShipping
+          ? await calculateTotal({ items, couponCode }).catch(() => null)
+          : null;
+        if (cancelled) return;
+        setTotals(fallback?.data || NO_TOTALS);
+        setShippingUnavailable(noShipping);
+        setTotalsError(
+          noShipping
+            ? `Sorry, we do not deliver to ${selectedAddress?.state || 'this state'} yet. Please choose another address.`
+            : error.message || 'Could not calculate the total. Please try again.'
+        );
+      } finally {
+        if (!cancelled) setCalculating(false);
       }
-    } catch (error) {
-      console.error('Error fetching addresses:', error);
-      setAddresses([]); // Set empty array on error
-      toast.showToast(error.message || 'Failed to load addresses', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+
+    calculate();
+    return () => {
+      cancelled = true;
+    };
+  }, [cartLoading, items, couponCode, selectedAddress, showToast]);
 
   const handleAddressSubmit = async (formData) => {
     setSubmitting(true);
     try {
-      if (editingAddress) {
-        const response = await updateAddress(editingAddress.id, formData);
-        toast.showToast('Address updated successfully', 'success');
-        const updatedAddress = response?.data || response;
-        setAddresses((prev) =>
-          prev.map((addr) => (addr.id === editingAddress.id ? updatedAddress : addr))
-        );
-      } else {
-        const response = await createAddress(formData);
-        toast.showToast('Address added successfully', 'success');
-        const newAddress = response?.data || response;
-        setAddresses((prev) => [newAddress, ...prev]);
-        selectAddress(newAddress);
+      const response = editingAddress
+        ? await updateAddress(editingAddress.id, formData)
+        : await createAddress(formData);
+      const saved = response.data;
+
+      setAddresses((prev) => {
+        // Only one address can be the default
+        const others = prev.map((addr) => (saved.is_default ? { ...addr, is_default: false } : addr));
+        return editingAddress
+          ? others.map((addr) => (addr.id === saved.id ? saved : addr))
+          : [saved, ...others];
+      });
+
+      // Use the new address, or the new details of the one already chosen
+      if (!editingAddress || selectedAddress?.id === saved.id) {
+        selectAddress(saved);
       }
+
+      showToast(`Address ${editingAddress ? 'updated' : 'added'} successfully`, 'success');
       setAddressFormOpen(false);
       setEditingAddress(null);
     } catch (error) {
-      toast.showToast(error.message || 'Failed to save address', 'error');
+      showToast(error.message || 'Failed to save address', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -148,56 +175,53 @@ const CheckoutPage = () => {
 
     try {
       await deleteAddress(address.id);
-      toast.showToast('Address deleted successfully', 'success');
+      showToast('Address deleted successfully', 'success');
       setAddresses((prev) => prev.filter((addr) => addr.id !== address.id));
       if (selectedAddress?.id === address.id) {
         selectAddress(null);
       }
     } catch (error) {
-      toast.showToast(error.message || 'Failed to delete address', 'error');
+      showToast(error.message || 'Failed to delete address', 'error');
     }
   };
 
   const handleContinueToPayment = () => {
-    console.log('🚀 handleContinueToPayment called');
-    console.log('  Selected address:', selectedAddress);
-    console.log('  Current step:', currentStep);
-    
     if (!selectedAddress) {
-      console.log('  ❌ No address selected');
-      toast.showToast('Please select a shipping address', 'error');
+      showToast('Please select a shipping address', 'error');
       return;
     }
-    
-    console.log('  ✅ Proceeding to payment step');
+    if (totalsError) {
+      showToast(totalsError, 'error');
+      return;
+    }
     nextStep();
   };
 
   const handlePlaceOrder = async () => {
-    if (!selectedAddress) {
-      toast.showToast('Please select a shipping address', 'error');
-      return;
-    }
+    if (!readyToPay) return;
 
     setProcessingPayment(true);
+    const order = { items, couponCode, shippingAddressId: selectedAddress.id };
 
     try {
-      // Step 1: Create Razorpay order
-      const razorpayResponse = await createRazorpayOrder({
-        amount: total,
-        notes: {
-          addressId: selectedAddress.id,
-        },
-      });
+      // Step 1: Create Razorpay order. The server works out the amount.
+      const { data: payment } = await createRazorpayOrder(order);
 
-      console.log('💳 Razorpay order created:', razorpayResponse);
+      if (payment.amount !== Math.round(totals.total * 100)) {
+        // A price or shipping rate changed after this page was opened
+        setTotals(payment.summary);
+        showToast('Prices have changed. Please check the new total before you pay.', 'warning', 6000);
+        setProcessingPayment(false);
+        return;
+      }
 
       // Step 2: Display Razorpay payment modal
       await displayRazorpay(
         {
-          orderId: razorpayResponse.data.orderId,
-          amount: razorpayResponse.data.amount,
-          currency: razorpayResponse.data.currency,
+          orderId: payment.orderId,
+          amount: payment.amount,
+          currency: payment.currency,
+          keyId: payment.keyId,
           name: 'Green Nursery',
           description: 'Order Payment',
           customerName: selectedAddress.full_name,
@@ -205,61 +229,25 @@ const CheckoutPage = () => {
         },
         async (paymentData) => {
           // Step 3: Payment success - Place order
-          console.log('💳 Payment successful, placing order...');
-          console.log('  Payment data:', paymentData);
-          
           try {
-            const orderData = {
-              shippingAddressId: selectedAddress.id,
+            const orderResponse = await placeOrder({
+              ...order,
               paymentMethod: 'razorpay',
               razorpayOrderId: paymentData.razorpayOrderId,
               razorpayPaymentId: paymentData.razorpayPaymentId,
               razorpaySignature: paymentData.razorpaySignature,
-              items: cartItems?.map((item) => ({
-                productId: item.productId || item.id,
-                variantId: item.variant_id,
-                quantity: item.quantity,
-                price: item.sale_price || item.price,  // Fix: fallback to price
-              })),
-              subtotal,
-              discount,
-              shipping,
-              tax,
-              total,
-              couponCode: appliedCoupon?.code || null,
-            };
+              quoteToken: payment.quoteToken,
+            });
 
-            console.log('  Sending order data:', orderData);
-
-            const orderResponse = await placeOrder(orderData);
-            
-            console.log('✅ Order placed successfully!');
-            console.log('  Order response:', orderResponse);
-            
-            // Set flag to prevent cart empty redirect
-            setOrderPlaced(true);
-            
-            // Clear cart
+            orderPlaced.current = true;
             clearCart();
-            console.log('🛒 Cart cleared');
-            
-            toast.showToast('Order placed successfully!', 'success');
-            
-            // Access order_number from response.data
-            const orderNumber = orderResponse?.data?.order_number || orderResponse?.order_number;
-            
-            console.log('  Order number:', orderNumber);
-            console.log('  Navigating to:', `/order-success/${orderNumber}`);
-            
-            if (orderNumber) {
-              navigate(`/order-success/${orderNumber}`, { replace: true });
-            } else {
-              console.error('❌ No order number in response:', orderResponse);
-              navigate('/account/orders', { replace: true }); // Fallback to orders list
-            }
+            showToast('Order placed successfully!', 'success');
+
+            const orderNumber = orderResponse?.data?.order_number;
+            navigate(orderNumber ? `/order-success/${orderNumber}` : '/account/orders', { replace: true });
           } catch (error) {
-            console.error('❌ Order placement error:', error);
-            toast.showToast(error.message || 'Failed to place order', 'error');
+            console.error('Order placement error:', error);
+            showToast(error.message || 'Failed to place order', 'error');
             navigate('/order-failed');
           } finally {
             setProcessingPayment(false);
@@ -267,19 +255,17 @@ const CheckoutPage = () => {
         },
         (error) => {
           // Step 4: Payment failed
-          console.error('Payment error:', error);
-          toast.showToast(error.message || 'Payment failed', 'error');
+          showToast(error.message || 'Payment failed', 'error');
           setProcessingPayment(false);
         }
       );
     } catch (error) {
-      console.error('Checkout error:', error);
-      toast.showToast(error.message || 'Failed to initiate payment', 'error');
+      showToast(error.message || 'Failed to initiate payment', 'error');
       setProcessingPayment(false);
     }
   };
 
-  if (loading) {
+  if (loading || cartLoading) {
     return (
       <CustomerLayout>
         <div className="container mx-auto px-4 py-8">
@@ -340,10 +326,7 @@ const CheckoutPage = () => {
                           key={address.id}
                           address={address}
                           selected={selectedAddress?.id === address.id}
-                          onSelect={(addr) => {
-                            console.log('📍 Address selected:', addr);
-                            selectAddress(addr);
-                          }}
+                          onSelect={selectAddress}
                           onEdit={(addr) => {
                             setEditingAddress(addr);
                             setAddressFormOpen(true);
@@ -354,11 +337,15 @@ const CheckoutPage = () => {
                     </div>
                   )}
 
+                  {totalsError && selectedAddress && (
+                    <p role="alert" className="mt-6 text-sm text-red-600">{totalsError}</p>
+                  )}
+
                   <div className="mt-6 flex justify-end">
                     <Button
                       onClick={handleContinueToPayment}
                       variant="primary"
-                      disabled={!selectedAddress}
+                      disabled={!readyToPay}
                     >
                       Continue to Payment
                     </Button>
@@ -408,15 +395,19 @@ const CheckoutPage = () => {
                     </div>
                   </div>
 
+                  {totalsError && (
+                    <p role="alert" className="mb-4 text-sm text-red-600">{totalsError}</p>
+                  )}
+
                   {/* Action Buttons */}
                   <div className="flex gap-3">
-                    <Button onClick={prevStep} variant="outline">
+                    <Button onClick={prevStep} variant="outline" disabled={processingPayment}>
                       Back
                     </Button>
                     <Button
                       onClick={handlePlaceOrder}
                       variant="primary"
-                      disabled={processingPayment}
+                      disabled={processingPayment || !readyToPay}
                       className="flex-1"
                     >
                       {processingPayment ? (
@@ -443,7 +434,7 @@ const CheckoutPage = () => {
                           Processing...
                         </span>
                       ) : (
-                        `Pay ${formatCurrency(total)}`
+                        calculating ? 'Calculating...' : `Pay ${formatCurrency(totals.total)}`
                       )}
                     </Button>
                   </div>
@@ -464,20 +455,17 @@ const CheckoutPage = () => {
                     cartItems.map((item) => (
                       <div key={item.id || item.productId} className="flex gap-3">
                         <img
-                          src={item.image_url || '/placeholder-plant.png'}
+                          src={item.image_url || PLACEHOLDER_IMAGE}
                           alt={item.name || 'Product'}
                           className="w-16 h-16 object-cover rounded bg-gray-100"
-                          onError={(e) => {
-                            e.target.onerror = null;
-                            e.target.src = 'https://via.placeholder.com/60/10b981/ffffff?text=Plant';
-                          }}
+                          onError={showPlaceholder}
                         />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-gray-900 truncate">
                             {item.name}
                           </p>
                           <p className="text-sm text-gray-600">
-                            Qty: {item.quantity} × {formatCurrency(item.sale_price)}
+                            Qty: {item.quantity} × {formatCurrency(getPrice(item))}
                           </p>
                         </div>
                       </div>
@@ -491,11 +479,13 @@ const CheckoutPage = () => {
                 <div className="mb-4">
                   <CouponSelector
                     orderAmount={subtotal}
-                    onApplyCoupon={(coupon) => {
-                      console.log('💳 Coupon applied:', coupon);
-                      setAppliedCoupon(coupon);
-                    }}
-                    appliedCoupon={appliedCoupon}
+                    onApplyCoupon={setAppliedCoupon}
+                    appliedCoupon={
+                      appliedCoupon && {
+                        ...appliedCoupon,
+                        discount_amount: totals.discount || appliedCoupon.discount_amount,
+                      }
+                    }
                   />
                 </div>
 
@@ -503,35 +493,39 @@ const CheckoutPage = () => {
                 <div className="border-t pt-4 space-y-2">
                   <div className="flex justify-between text-gray-700">
                     <span>Subtotal</span>
-                    <span>{formatCurrency(subtotal)}</span>
+                    <span>{formatCurrency(totals.subtotal || subtotal)}</span>
                   </div>
-                  {discount > 0 && (
+                  {totals.discount > 0 && (
                     <div className="flex justify-between text-green-600">
                       <span>Discount</span>
-                      <span>-{formatCurrency(discount)}</span>
+                      <span>-{formatCurrency(totals.discount)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-gray-700">
                     <span>Shipping</span>
                     <span>
-                      {loadingShipping ? (
-                        <span className="text-sm text-gray-500">Calculating...</span>
-                      ) : !selectedAddress ? (
+                      {!selectedAddress ? (
                         <span className="text-sm text-gray-500">Select address</span>
-                      ) : shipping === 0 ? (
+                      ) : calculating ? (
+                        <span className="text-sm text-gray-500">Calculating...</span>
+                      ) : shippingUnavailable ? (
+                        <span className="text-sm text-red-600">Not available</span>
+                      ) : totalsError ? (
+                        '-'
+                      ) : totals.shipping === 0 ? (
                         'FREE'
                       ) : (
-                        formatCurrency(shipping)
+                        formatCurrency(totals.shipping)
                       )}
                     </span>
                   </div>
                   <div className="flex justify-between text-gray-700">
                     <span>Tax (GST 18%)</span>
-                    <span>{formatCurrency(tax)}</span>
+                    <span>{totals.subtotal ? formatCurrency(totals.tax) : '-'}</span>
                   </div>
                   <div className="border-t pt-2 flex justify-between font-bold text-lg">
                     <span>Total</span>
-                    <span className="text-green-600">{formatCurrency(total)}</span>
+                    <span className="text-green-600">{readyToPay || totals.total ? formatCurrency(totals.total) : '-'}</span>
                   </div>
                 </div>
               </div>

@@ -7,9 +7,11 @@ import Pagination from '../../shared/components/Pagination';
 import { searchProducts } from '../../shared/services/productService';
 import { useToast } from '../../shared/hooks/useToast';
 
+const PAGE_SIZE = 12;
+
 const SearchResultsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToast();
+  const { showToast } = useToast();
 
   const query = searchParams.get('q') || '';
   const [products, setProducts] = useState([]);
@@ -18,13 +20,15 @@ const SearchResultsPage = () => {
     currentPage: 1,
     totalPages: 1,
     totalItems: 0,
-    itemsPerPage: 12,
   });
 
-  const [sortBy, setSortBy] = useState(searchParams.get('sortBy') || 'createdAt');
-  const [sortOrder, setSortOrder] = useState(searchParams.get('sortOrder') || 'desc');
+  const sortBy = searchParams.get('sortBy') || 'createdAt';
+  const sortOrder = searchParams.get('sortOrder') || 'desc';
+  const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchResults = async () => {
       if (!query.trim()) {
         setProducts([]);
@@ -34,37 +38,35 @@ const SearchResultsPage = () => {
 
       setLoading(true);
       try {
-        const page = parseInt(searchParams.get('page')) || 1;
-
         const response = await searchProducts(query, {
           page,
-          limit: pagination.itemsPerPage,
+          limit: PAGE_SIZE,
           sortBy,
           sortOrder,
         });
 
+        if (cancelled) return;
         setProducts(response.products || []);
         setPagination({
           currentPage: response.pagination?.currentPage || 1,
           totalPages: response.pagination?.totalPages || 1,
           totalItems: response.pagination?.totalItems || 0,
-          itemsPerPage: pagination.itemsPerPage,
         });
       } catch (error) {
-        toast.showToast(error.message || 'Failed to load search results', 'error');
+        if (!cancelled) showToast(error.message || 'Failed to load search results', 'error');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchResults();
-  }, [query, searchParams, sortBy, sortOrder]);
+    return () => {
+      cancelled = true;
+    };
+  }, [query, page, sortBy, sortOrder, showToast]);
 
   const handleSortChange = (e) => {
     const [newSortBy, newSortOrder] = e.target.value.split('-');
-    setSortBy(newSortBy);
-    setSortOrder(newSortOrder);
-
     const params = new URLSearchParams(searchParams);
     params.set('sortBy', newSortBy);
     params.set('sortOrder', newSortOrder);
@@ -72,9 +74,9 @@ const SearchResultsPage = () => {
     setSearchParams(params);
   };
 
-  const handlePageChange = (page) => {
+  const handlePageChange = (newPage) => {
     const params = new URLSearchParams(searchParams);
-    params.set('page', page);
+    params.set('page', newPage);
     setSearchParams(params);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -97,7 +99,7 @@ const SearchResultsPage = () => {
             </h1>
             {query && (
               <p className="text-gray-600">
-                Showing results for <span className="font-semibold">"{query}"</span>
+                Showing results for <span className="font-semibold">&quot;{query}&quot;</span>
               </p>
             )}
           </div>

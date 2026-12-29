@@ -1,7 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getVendorOrders } from '../../shared/services/vendorService';
 import { useToast } from '../../shared/context/ToastContext';
+import { orderStatusColor, orderStatusLabel, readableStatus, ORDER_STATUS_OPTIONS } from '../../shared/constants/orderStatus';
+import { pluralize } from '../../shared/utils/product';
+import { useListLoader, safePagination } from '../../shared/hooks/useListLoader';
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
@@ -10,11 +13,7 @@ export default function OrdersPage() {
   const [filters, setFilters] = useState({ status: '', payment_status: '', search: '' });
   const { showToast } = useToast();
 
-  useEffect(() => {
-    fetchOrders();
-  }, [pagination.page, filters]);
-
-  const fetchOrders = async () => {
+  const fetchOrders = async (isCurrent = () => true) => {
     try {
       setLoading(true);
       const response = await getVendorOrders({
@@ -22,13 +21,15 @@ export default function OrdersPage() {
         limit: pagination.limit,
         ...filters
       });
+      if (!isCurrent()) return;
       setOrders(response.orders);
-      setPagination(response.pagination);
+      setPagination(safePagination(response.pagination));
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Failed to fetch orders:', error);
-      showToast('Failed to load orders', 'error');
+      showToast(error.message || 'Failed to load orders', 'error');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
@@ -40,19 +41,6 @@ export default function OrdersPage() {
   const handleSearch = (e) => {
     e.preventDefault();
     fetchOrders();
-  };
-
-  const getStatusBadgeColor = (status) => {
-    const colors = {
-      pending_payment: 'bg-yellow-100 text-yellow-800',
-      paid: 'bg-blue-100 text-blue-800',
-      processing: 'bg-purple-100 text-purple-800',
-      packed: 'bg-indigo-100 text-indigo-800',
-      shipped: 'bg-cyan-100 text-cyan-800',
-      delivered: 'bg-green-100 text-green-800',
-      cancelled: 'bg-red-100 text-red-800'
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
   const formatCurrency = (amount) => {
@@ -73,6 +61,8 @@ export default function OrdersPage() {
     });
   };
 
+  useListLoader(fetchOrders, [pagination.page, filters], filters.search ? 300 : 0);
+
   return (
     <div className="space-y-6">
         {/* Header */}
@@ -87,7 +77,7 @@ export default function OrdersPage() {
               type="text"
               placeholder="Search by order number, customer name, phone..."
               value={filters.search}
-              onChange={(e) => setFilters(prev => ({ ...prev, search: e.target.value }))}
+              onChange={(e) => handleFilterChange('search', e.target.value)}
               className="col-span-1 md:col-span-2 rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
             />
             
@@ -97,13 +87,9 @@ export default function OrdersPage() {
               className="rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
             >
               <option value="">All Status</option>
-              <option value="pending_payment">Pending Payment</option>
-              <option value="paid">Paid</option>
-              <option value="processing">Processing</option>
-              <option value="packed">Packed</option>
-              <option value="shipped">Shipped</option>
-              <option value="delivered">Delivered</option>
-              <option value="cancelled">Cancelled</option>
+              {ORDER_STATUS_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
 
             <select
@@ -149,7 +135,43 @@ export default function OrdersPage() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            {/* Phones: one card for each order */}
+            <ul className="md:hidden divide-y divide-gray-200">
+              {orders.map((order) => (
+                <li key={order.id}>
+                  <Link to={`/vendor/orders/${order.id}`} className="block p-4 hover:bg-gray-50">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900 break-all">{order.order_number}</p>
+                        <p className="text-sm text-gray-700 truncate">{order.customer_name || 'Guest'}</p>
+                        <p className="text-xs text-gray-500 truncate">{order.customer_email}</p>
+                      </div>
+                      <span className={`flex-shrink-0 inline-flex px-2 py-1 text-xs font-semibold rounded-full ${orderStatusColor(order.status)}`}>
+                        {orderStatusLabel(order.status)}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-end justify-between gap-3">
+                      <div>
+                        <p className="text-base font-semibold text-gray-900">
+                          {formatCurrency(order.total_amount)}{' '}
+                          <span className={`text-xs font-medium ${order.payment_status === 'completed' ? 'text-green-600' : 'text-yellow-600'}`}>
+                            {readableStatus(order.payment_status)}
+                          </span>
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {pluralize(order.total_items, 'item')} · {order.payment_method || 'N/A'}
+                        </p>
+                        <p className="text-xs text-gray-500">{formatDate(order.created_at)}</p>
+                      </div>
+                      <span className="flex-shrink-0 text-sm font-medium text-green-600">View Details</span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
@@ -188,17 +210,17 @@ export default function OrdersPage() {
                         <div className="text-sm text-gray-500">{order.customer_email}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {order.total_items} items
+                        {pluralize(order.total_items, 'item')}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">{formatCurrency(order.total_amount)}</div>
                         <div className={`text-xs ${order.payment_status === 'completed' ? 'text-green-600' : 'text-yellow-600'}`}>
-                          {order.payment_status}
+                          {readableStatus(order.payment_status)}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusBadgeColor(order.status)}`}>
-                          {order.status.replace('_', ' ')}
+                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${orderStatusColor(order.status)}`}>
+                          {orderStatusLabel(order.status)}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -217,6 +239,7 @@ export default function OrdersPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {/* Pagination */}

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { getVendorReviews, getReviewStats, approveReview, updateReviewVisibility, deleteVendorReview } from '../../shared/services/reviewService';
 import { useToast } from '../../shared/context/ToastContext';
+import { useListLoader, safePagination } from '../../shared/hooks/useListLoader';
 import { useConfirm } from '../../shared/hooks/useConfirm';
 import StarRating from '../../shared/components/StarRating';
 import ConfirmModal from '../../shared/components/ConfirmModal';
@@ -14,12 +15,7 @@ export default function ReviewsPage() {
   const { showToast } = useToast();
   const { confirmState, confirm } = useConfirm();
 
-  useEffect(() => {
-    fetchReviews();
-    fetchStats();
-  }, [pagination.page, filters]);
-
-  const fetchReviews = async () => {
+  const fetchReviews = async (isCurrent = () => true) => {
     try {
       setLoading(true);
       const response = await getVendorReviews({
@@ -27,30 +23,34 @@ export default function ReviewsPage() {
         limit: pagination.limit,
         ...filters
       });
-      
-      console.log('Reviews response:', response);
+      if (!isCurrent()) return;
       
       // Handle response structure - axios interceptor returns response.data when success exists
       setReviews(response?.reviews || []);
-      setPagination(response?.pagination || { page: 1, limit: 20, total: 0, pages: 0 });
+      setPagination(safePagination(response.pagination));
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Failed to fetch reviews:', error);
       setReviews([]);
       showToast(error?.message || 'Failed to load reviews', 'error');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
   const fetchStats = async () => {
     try {
       const response = await getReviewStats();
-      console.log('Stats response:', response);
       setStats(response?.stats || null);
     } catch (error) {
       console.error('Failed to fetch stats:', error);
       setStats(null);
     }
+  };
+
+  const handleFilterChange = (key, value) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+    setPagination(prev => ({ ...prev, page: 1 }));
   };
 
   const handleApprove = async (id) => {
@@ -61,7 +61,7 @@ export default function ReviewsPage() {
       fetchStats();
     } catch (error) {
       console.error('Failed to approve review:', error);
-      showToast('Failed to approve review', 'error');
+      showToast(error.message || 'Failed to approve review', 'error');
     }
   };
 
@@ -70,9 +70,10 @@ export default function ReviewsPage() {
       await updateReviewVisibility(id, !currentVisibility);
       showToast(`Review ${!currentVisibility ? 'shown' : 'hidden'} successfully`, 'success');
       fetchReviews();
+      fetchStats();
     } catch (error) {
       console.error('Failed to update visibility:', error);
-      showToast('Failed to update review visibility', 'error');
+      showToast(error.message || 'Failed to update review visibility', 'error');
     }
   };
 
@@ -92,7 +93,7 @@ export default function ReviewsPage() {
       fetchStats();
     } catch (error) {
       console.error('Failed to delete review:', error);
-      showToast('Failed to delete review', 'error');
+      showToast(error.message || 'Failed to delete review', 'error');
     }
   };
 
@@ -105,6 +106,11 @@ export default function ReviewsPage() {
       minute: '2-digit'
     });
   };
+
+  useListLoader((isCurrent) => {
+    fetchReviews(isCurrent);
+    fetchStats();
+  }, [pagination.page, filters]);
 
   return (<div className="space-y-6">
       {/* Confirm Modal */}
@@ -154,7 +160,7 @@ export default function ReviewsPage() {
               <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
               <select
                 value={filters.status}
-                onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
+                onChange={(e) => handleFilterChange('status', e.target.value)}
                 className="w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
               >
                 <option value="">All Status</option>
@@ -168,7 +174,7 @@ export default function ReviewsPage() {
               <label className="block text-sm font-medium text-gray-700 mb-1">Rating</label>
               <select
                 value={filters.rating}
-                onChange={(e) => setFilters(prev => ({ ...prev, rating: e.target.value }))}
+                onChange={(e) => handleFilterChange('rating', e.target.value)}
                 className="w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
               >
                 <option value="">All Ratings</option>

@@ -3,6 +3,10 @@ import { APP_CONFIG } from '../constants/config';
 import { getStorageItem, STORAGE_KEYS } from '../utils/storage';
 import logger from '../utils/logger';
 
+// A wrong password also answers 401, but that must not log anyone out
+const LOGIN_PATHS = ['/auth/', '/vendor/auth/login', '/vendor/auth/change-password'];
+const isLoginRequest = (config) => LOGIN_PATHS.some((path) => config?.url?.startsWith(path));
+
 // Create axios instance
 const axiosInstance = axios.create({
   baseURL: APP_CONFIG.apiBaseUrl,
@@ -69,14 +73,12 @@ axiosInstance.interceptors.response.use(
       // Server responded with error
       const { status, data } = error.response;
       
-      // Handle rate limiting (429) with retry
-      if (status === 429) {
-        const retryAfter = data?.retryAfter || 2;
+      // Short waits are retried. Long limits (login, OTP) are shown to the user at once.
+      if (status === 429 && data?.retryAfter > 0 && data.retryAfter <= 5) {
+        const retryAfter = data.retryAfter;
         const maxRetries = error.config._retryCount || 0;
         
         if (maxRetries < 2) {
-          console.log(`⏳ Rate limited. Retrying after ${retryAfter}s...`);
-          
           // Wait and retry
           await new Promise(resolve => setTimeout(resolve, retryAfter * 1000));
           
@@ -85,10 +87,8 @@ axiosInstance.interceptors.response.use(
         }
       }
       
-      // Handle unauthorized (token expired or invalid)
-      if (status === 401) {
-        // Clear auth data
-        // We'll implement logout in AuthContext
+      // Session expired or invalid: log out (only when this request used a session)
+      if (status === 401 && error.config?.headers?.Authorization && !isLoginRequest(error.config)) {
         window.dispatchEvent(new CustomEvent('auth:logout'));
       }
       
@@ -97,6 +97,7 @@ axiosInstance.interceptors.response.use(
         status,
         message: data?.message || 'An error occurred',
         errors: data?.errors || null,
+        data,
       });
     } else if (error.request) {
       // Request made but no response

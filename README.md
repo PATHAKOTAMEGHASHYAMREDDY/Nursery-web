@@ -62,34 +62,12 @@ src/
 
 ## 🔧 Setup & Installation
 
-### Prerequisites
+Follow `README.md` in the main project folder. Short version, after `.env` is filled in and the backend is running:
 
-- Node.js (v18 or higher)
-- npm or yarn
-- Backend server running on `http://localhost:5001`
-
-### Installation Steps
-
-1. **Install Dependencies**
-   ```bash
-   npm install
-   ```
-
-2. **Configure Environment**
-   
-   Create a `.env` file in the root directory:
-   ```env
-   VITE_API_BASE_URL=http://localhost:5001/api/v1
-   VITE_APP_NAME=Green Nursery
-   VITE_APP_DESCRIPTION=Your one-stop shop for plants and gardening supplies
-   ```
-
-3. **Start Development Server**
-   ```bash
-   npm run dev
-   ```
-
-   The app will be available at: `http://localhost:5173`
+```bash
+npm install
+npm run dev              # http://localhost:5173
+```
 
 ## 🎯 Features Implemented (Phase 2)
 
@@ -135,10 +113,8 @@ src/
 - **Access**: Customer pages at `/`, `/account/*`, `/cart`, `/checkout`
 
 ### Vendor Authentication
-- **Login**: `POST /api/v1/auth/vendor/login`
-- **Test Credentials**:
-  - Email: `vendor@nursery.com`
-  - Password: `vendor123`
+- **Login**: `POST /api/v1/vendor/auth/login`
+- **Account**: made with `npm run create-vendor` in the backend
 - **Access**: Vendor pages at `/vendor/*`
 
 ## 🛣️ Routes
@@ -213,9 +189,7 @@ showToast('Success message', 'success');
 
 ### 3. Test Vendor Login
 1. Go to `http://localhost:5173/vendor/login`
-2. Login with:
-   - Email: `vendor@nursery.com`
-   - Password: `vendor123`
+2. Login with the vendor account
 3. Verify redirect to vendor dashboard
 
 ## 🔄 API Integration

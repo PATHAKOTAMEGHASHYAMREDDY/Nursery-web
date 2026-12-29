@@ -1,22 +1,31 @@
 import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { useState } from 'react';
+import QuickViewModal from './QuickViewModal';
 import PriceDisplay from '../../shared/components/PriceDisplay';
 import RatingStars from '../../shared/components/RatingStars';
 import StockBadge from '../../shared/components/StockBadge';
 import { useCart } from '../../shared/hooks/useCart';
 import { useWishlist } from '../../shared/hooks/useWishlist';
 import { useToast } from '../../shared/hooks/useToast';
+import {
+  getDiscountPercent,
+  getOriginalPrice,
+  getPrice,
+  PLACEHOLDER_IMAGE,
+} from '../../shared/utils/product';
 
 const ProductCard = ({ product }) => {
   const [imageError, setImageError] = useState(false);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [quickViewOpen, setQuickViewOpen] = useState(false);
   const { addToCart } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
   const { showToast } = useToast();
 
-  const isOutOfStock = product.stock_quantity === 0;
+  const isOutOfStock = !product.stock_quantity;
+  const discountPercent = getDiscountPercent(product);
   const inWishlist = isInWishlist(product.id);
 
   const handleAddToCart = async (e) => {
@@ -29,47 +38,43 @@ const ProductCard = ({ product }) => {
     }
 
     setIsAddingToCart(true);
-    try {
-      // Pass the whole product object, not just productId
-      // addToCart already shows toast internally
-      addToCart(product, 1);
-    } catch (error) {
-      showToast(error.message || 'Failed to add to cart', 'error');
-    } finally {
-      setIsAddingToCart(false);
-    }
+    // addToCart shows its own message
+    await addToCart(product, 1);
+    setIsAddingToCart(false);
   };
 
   const getImageUrl = () => {
     if (imageError) {
-      return 'https://via.placeholder.com/300x300/2F6B3C/ffffff?text=Plant';
+      return PLACEHOLDER_IMAGE;
     }
-    return product.image_url || product.images?.[0]?.image_url || 'https://via.placeholder.com/300x300/2F6B3C/ffffff?text=Plant';
+    return product.image_url || product.images?.[0]?.image_url || PLACEHOLDER_IMAGE;
   };
 
   return (
+    <>
     <Link
       to={`/products/${product.slug}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`block bg-white rounded-lg shadow-md overflow-hidden transition-all duration-300 ${
-        isHovered ? 'shadow-2xl -translate-y-2 border-2 border-primary-500' : ''
+      className={`flex flex-col h-full bg-white rounded-2xl ring-1 overflow-hidden transition-all duration-300 ${
+        isHovered ? 'shadow-xl -translate-y-1 ring-primary-300' : 'shadow-sm ring-border-light'
       }`}
     >
       {/* Image Container */}
-      <div className="relative aspect-square bg-cream-200">
+      <div className="relative aspect-square bg-cream-200 overflow-hidden">
         <img
           src={getImageUrl()}
           alt={product.name}
           onError={() => setImageError(true)}
-          className="w-full h-full object-cover"
+          loading="lazy"
+          className={`w-full h-full object-cover transition-transform duration-500 ${isHovered ? 'scale-105' : ''}`}
         />
 
         {/* Badges */}
         <div className="absolute top-2 left-2 flex flex-col gap-2">
-          {product.sale_price && product.mrp && product.sale_price < product.mrp && (
-            <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded">
-              {Math.round(((product.mrp - product.sale_price) / product.mrp) * 100)}% OFF
+          {discountPercent > 0 && (
+            <span className="bg-red-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-sm">
+              {discountPercent}% OFF
             </span>
           )}
         </div>
@@ -106,14 +111,14 @@ const ProductCard = ({ product }) => {
         </button>
 
         {/* Quick View on Hover */}
-        <div className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent p-4 transition-opacity ${
+        <div className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/50 to-transparent p-4 transition-opacity focus-within:opacity-100 ${
           isHovered ? 'opacity-100' : 'opacity-0'
         }`}>
           <button
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              // TODO: Implement quick view modal
+              setQuickViewOpen(true);
             }}
             className="w-full text-white text-sm font-semibold"
           >
@@ -123,16 +128,16 @@ const ProductCard = ({ product }) => {
       </div>
 
       {/* Content */}
-      <div className="p-4">
+      <div className="flex flex-col flex-1 p-3 sm:p-4">
         {/* Category */}
         {product.category_name && (
-          <p className="text-xs text-text-muted uppercase mb-1">
+          <p className="text-[11px] font-medium text-text-muted uppercase tracking-wider mb-1">
             {product.category_name}
           </p>
         )}
 
         {/* Product Name */}
-        <h3 className={`font-semibold text-text mb-2 line-clamp-2 transition-colors ${
+        <h3 className={`text-sm sm:text-base font-semibold text-text mb-1.5 line-clamp-2 transition-colors ${
           isHovered ? 'text-primary-500' : ''
         }`}>
           {product.name}
@@ -151,9 +156,10 @@ const ProductCard = ({ product }) => {
         {/* Price */}
         <div className="mb-3">
           <PriceDisplay
-            price={parseFloat(product.sale_price) || parseFloat(product.mrp)}
-            originalPrice={product.sale_price && parseFloat(product.sale_price) < parseFloat(product.mrp) ? parseFloat(product.mrp) : null}
+            price={getPrice(product)}
+            originalPrice={getOriginalPrice(product)}
             size="md"
+            showDiscount={false}
           />
         </div>
 
@@ -166,7 +172,7 @@ const ProductCard = ({ product }) => {
         <button
           onClick={handleAddToCart}
           disabled={isOutOfStock || isAddingToCart}
-          className={`w-full py-3 px-4 rounded-md font-semibold transition-colors min-h-[44px] flex items-center justify-center ${
+          className={`mt-auto w-full py-2.5 px-2 sm:px-4 rounded-full text-sm sm:text-base font-semibold transition-colors min-h-[44px] flex items-center justify-center ${
             isOutOfStock
               ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
               : isAddingToCart
@@ -198,7 +204,7 @@ const ProductCard = ({ product }) => {
             'Out of Stock'
           ) : (
             <span className="flex items-center justify-center gap-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="hidden sm:block w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -212,6 +218,8 @@ const ProductCard = ({ product }) => {
         </button>
       </div>
     </Link>
+    {quickViewOpen && <QuickViewModal product={product} onClose={() => setQuickViewOpen(false)} />}
+    </>
   );
 };
 
@@ -220,8 +228,8 @@ ProductCard.propTypes = {
     id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
     slug: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,
-    mrp: PropTypes.number.isRequired,
-    sale_price: PropTypes.number,
+    mrp: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+    sale_price: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     image_url: PropTypes.string,
     images: PropTypes.array,
     category_name: PropTypes.string,

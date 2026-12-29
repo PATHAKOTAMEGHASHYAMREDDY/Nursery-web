@@ -29,6 +29,16 @@ export default {
           800: '#173D22',      // Very dark
           900: '#0F2D18',      // Deepest green
         },
+        // Same green as "primary", so every page matches
+        green: {
+          50: '#F0F9F3', 100: '#DDF1E3', 200: '#B9E0C4', 300: '#8DCBA0', 400: '#5BAA74',
+          500: '#3F8B56', 600: '#2F6B3C', 700: '#275A32', 800: '#1F4D2B', 900: '#173D22',
+        },
+        // Grays with a soft leaf tone
+        gray: {
+          50: '#F8FAF6', 100: '#F0F3EC', 200: '#E3E8DE', 300: '#CDD5C8', 400: '#929E90',
+          500: '#616C61', 600: '#4C574E', 700: '#39433B', 800: '#273029', 900: '#19221C',
+        },
         accent: {
           light: '#7FB685',    // Light green (badges, highlights)
           DEFAULT: '#2F6B3C',  // Same as primary-500
@@ -60,6 +70,21 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Fraunces', 'Georgia', 'serif'],
+      },
+      borderRadius: {
+        md: '0.5rem',
+        lg: '0.75rem',
+        xl: '1rem',
+        '2xl': '1.25rem',
+      },
+      boxShadow: {
+        sm: '0 1px 2px rgba(23, 61, 34, 0.06)',
+        DEFAULT: '0 1px 2px rgba(23, 61, 34, 0.05), 0 4px 14px rgba(23, 61, 34, 0.06)',
+        md: '0 1px 3px rgba(23, 61, 34, 0.05), 0 6px 20px rgba(23, 61, 34, 0.07)',
+        lg: '0 2px 4px rgba(23, 61, 34, 0.05), 0 12px 30px rgba(23, 61, 34, 0.11)',
+        xl: '0 4px 8px rgba(23, 61, 34, 0.05), 0 20px 44px rgba(23, 61, 34, 0.15)',
+        '2xl': '0 28px 64px rgba(23, 61, 34, 0.22)',
       },
       container: {
         center: true,

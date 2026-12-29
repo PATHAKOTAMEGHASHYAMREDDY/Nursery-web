@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../shared/hooks/useAuth';
 import { useToast } from '../../../shared/context/ToastContext';
 import { authService } from '../../../shared/services/authService';
@@ -19,6 +19,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -61,7 +62,9 @@ export default function LoginPage() {
         await login(response.user, response.token);
         
         showToast('Login successful! Welcome back', 'success');
-        navigate('/');
+        // Go back to the page that asked for login (for example checkout)
+        const from = location.state?.from;
+        navigate(from ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
       } else {
         showToast(response.message || 'Login failed', 'error');
         setErrors({ password: response.message || 'Invalid credentials' });
@@ -86,7 +89,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center leaf-page py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full">
         {/* Header */}
         <div className="text-center mb-8">
@@ -99,7 +102,7 @@ export default function LoginPage() {
         </div>
 
         {/* Form */}
-        <div className="bg-white rounded-lg border border-gray-200 p-8">
+        <div className="bg-white rounded-2xl border border-border-light shadow-lg p-6 sm:p-8">
           <form onSubmit={handleSubmit} className="space-y-5">
             <Input
               label="Email Address"
@@ -163,6 +166,7 @@ export default function LoginPage() {
               <span className="text-sm text-gray-600">Don't have an account? </span>
               <Link
                 to="/register"
+                state={location.state}
                 className="text-sm font-medium text-green-600 hover:text-green-700"
               >
                 Create Account

@@ -35,9 +35,15 @@ const TopBar = ({ onMenuClick }) => {
           {/* User info */}
           <div className="flex items-center gap-3">
             <div className="text-right hidden sm:block">
-              <p className="text-sm font-medium text-secondary-900">{user?.fullName}</p>
+              <p className="text-sm font-medium text-secondary-900">{user?.full_name || user?.fullName}</p>
               <p className="text-xs text-secondary-600">{user?.role}</p>
             </div>
+            <span
+              aria-hidden="true"
+              className="hidden sm:flex w-9 h-9 rounded-full bg-primary-500 text-white text-sm font-semibold items-center justify-center"
+            >
+              {(user?.full_name || user?.fullName || 'V').charAt(0).toUpperCase()}
+            </span>
             <button
               onClick={handleLogout}
               className="px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"

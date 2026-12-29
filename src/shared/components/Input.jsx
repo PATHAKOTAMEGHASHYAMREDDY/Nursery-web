@@ -9,6 +9,7 @@ const Input = ({
   onBlur,
   placeholder,
   error,
+  helperText,
   disabled = false,
   required = false,
   className = '',
@@ -39,6 +40,7 @@ const Input = ({
         {...props}
       />
       {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {!error && helperText && <p className="mt-1 text-xs text-gray-500">{helperText}</p>}
     </div>
   );
 };
@@ -46,12 +48,13 @@ const Input = ({
 Input.propTypes = {
   label: PropTypes.string,
   type: PropTypes.string,
-  name: PropTypes.string.isRequired,
+  name: PropTypes.string,
   value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   onChange: PropTypes.func.isRequired,
   onBlur: PropTypes.func,
   placeholder: PropTypes.string,
   error: PropTypes.string,
+  helperText: PropTypes.string,
   disabled: PropTypes.bool,
   required: PropTypes.bool,
   className: PropTypes.string,

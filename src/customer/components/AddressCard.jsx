@@ -1,9 +1,9 @@
 import PropTypes from 'prop-types';
 
-const AddressCard = ({ address, selected, onSelect, onEdit, onDelete, showActions = true }) => {
+const AddressCard = ({ address, selected, onSelect, onEdit, onDelete, onSetDefault, showActions = true }) => {
   return (
     <div
-      className={`relative p-4 rounded-lg border-2 cursor-pointer transition-all ${
+      className={`relative p-4 rounded-lg border-2 transition-all ${onSelect ? 'cursor-pointer' : ''} ${
         selected
           ? 'border-green-600 bg-green-50'
           : 'border-gray-200 hover:border-green-300'
@@ -64,6 +64,21 @@ const AddressCard = ({ address, selected, onSelect, onEdit, onDelete, showAction
           >
             Delete
           </button>
+          {onSetDefault && !address.is_default && (
+            <>
+              <span className="text-gray-300">|</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSetDefault(address);
+                }}
+                className="text-sm text-gray-600 hover:text-gray-900 font-medium"
+              >
+                Set as Default
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -86,6 +101,7 @@ AddressCard.propTypes = {
   onSelect: PropTypes.func,
   onEdit: PropTypes.func,
   onDelete: PropTypes.func,
+  onSetDefault: PropTypes.func,
   showActions: PropTypes.bool,
 };
 

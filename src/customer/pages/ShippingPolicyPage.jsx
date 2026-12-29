@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import CustomerLayout from '../layouts/CustomerLayout';
 import Breadcrumbs from '../../shared/components/Breadcrumbs';
 
@@ -50,10 +51,7 @@ const ShippingPolicyPage = () => {
                     </h2>
                     <div className="space-y-2">
                       <p className="text-green-800 text-lg font-semibold">
-                        📦 All deliveries within Southern part of India: <span className="text-green-600">5-7 working days</span>
-                      </p>
-                      <p className="text-green-800 text-lg font-semibold">
-                        📦 All deliveries within India: <span className="text-green-600">5-7 working days</span>
+                        📦 All deliveries within South India: <span className="text-green-600">5-7 working days</span>
                       </p>
                     </div>
                   </div>
@@ -66,16 +64,16 @@ const ShippingPolicyPage = () => {
                   Shipping Coverage
                 </h3>
                 <p className="text-gray-700 leading-relaxed mb-4">
-                  We ship live plants across India with special care and packaging to ensure 
-                  they reach you in perfect condition. Our delivery network covers all major 
-                  cities and towns across the country.
+                  We ship live plants only to the South Indian states and union territories 
+                  listed below, with special care and packaging to ensure they reach you in 
+                  perfect condition.
                 </p>
 
                 <h3 className="text-xl font-semibold text-gray-900 mb-4 mt-6">
-                  Southern India States
+                  States and Union Territories We Deliver To
                 </h3>
                 <p className="text-gray-700 leading-relaxed mb-4">
-                  We provide expedited delivery services to the following Southern Indian states:
+                  We deliver to the following South Indian states and union territories:
                 </p>
                 <ul className="list-disc list-inside space-y-2 text-gray-700 mb-4">
                   <li>Tamil Nadu</li>
@@ -92,13 +90,12 @@ const ShippingPolicyPage = () => {
                 </p>
 
                 <h3 className="text-xl font-semibold text-gray-900 mb-4 mt-6">
-                  Rest of India
+                  Other States
                 </h3>
                 <p className="text-gray-700 leading-relaxed mb-4">
-                  We also deliver to all other states across India with the same timeline:
-                </p>
-                <p className="text-gray-700 leading-relaxed">
-                  <strong>Delivery Time:</strong> 5-7 working days from order confirmation
+                  We do not deliver to other states and union territories of India yet. If you 
+                  select an address outside the list above, checkout will tell you that we 
+                  cannot deliver there, and you will not be able to pay for the order.
                 </p>
 
                 <h3 className="text-xl font-semibold text-gray-900 mb-4 mt-6">
@@ -109,7 +106,7 @@ const ShippingPolicyPage = () => {
                     <strong>Tamil Nadu:</strong> ₹120 per order
                   </p>
                   <p className="text-gray-700 leading-relaxed">
-                    <strong>Other South Indian States:</strong> ₹200 per order
+                    <strong>Other South Indian states and union territories listed above:</strong> ₹200 per order
                   </p>
                 </div>
 
@@ -232,7 +229,7 @@ const ShippingPolicyPage = () => {
                     </h3>
                     <p className="text-yellow-800">
                       Please note that live plants cannot be cancelled or returned once shipped. 
-                      Review our <a href="/refund-policy" className="text-yellow-900 font-semibold underline">Refund Policy</a> before 
+                      Review our <Link to="/refund-policy" className="text-yellow-900 font-semibold underline">Refund Policy</Link> before 
                       placing your order.
                     </p>
                   </div>

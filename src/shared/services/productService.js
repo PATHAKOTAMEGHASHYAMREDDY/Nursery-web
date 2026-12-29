@@ -28,7 +28,8 @@ export const getProducts = async (options = {}) => {
     if (options.minRating) params.append('minRating', options.minRating);
     if (options.sortBy) params.append('sortBy', options.sortBy);
     if (options.sortOrder) params.append('sortOrder', options.sortOrder);
-    if (options.inStock !== undefined) params.append('inStock', options.inStock);
+    if (options.inStock) params.append('inStock', 'true');
+    if (options.featured) params.append('featured', 'true');
 
     const response = await axiosInstance.get(`/products?${params.toString()}`);
     return response;

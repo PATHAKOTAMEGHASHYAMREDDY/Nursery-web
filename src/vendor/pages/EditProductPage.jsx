@@ -17,7 +17,6 @@ export default function EditProductPage() {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    short_description: '',
     slug: '',
     category_id: '',
     mrp: '',
@@ -42,7 +41,7 @@ export default function EditProductPage() {
       const response = await vendorService.getVendorCategories();
       setCategories(response.categories || []);
     } catch (error) {
-      showToast('Failed to load categories', 'error');
+      showToast(error.message || 'Failed to load categories', 'error');
     }
   };
 
@@ -55,12 +54,11 @@ export default function EditProductPage() {
       setFormData({
         name: product.name || '',
         description: product.description || '',
-        short_description: product.short_description || '',
         slug: product.slug || '',
         category_id: product.category_id || '',
         mrp: product.mrp || '',
         sale_price: product.sale_price || '',
-        stock_quantity: product.stock_quantity || '',
+        stock_quantity: product.stock_quantity ?? '',
         weight_kg: product.weight_kg || '',
         height_cm: product.height_cm || '',
         bag_size: product.bag_size || '',
@@ -71,7 +69,7 @@ export default function EditProductPage() {
 
       setImages(product.images || []);
     } catch (error) {
-      showToast('Failed to load product', 'error');
+      showToast(error.message || 'Failed to load product', 'error');
       navigate('/vendor/products');
     } finally {
       setLoading(false);
@@ -121,7 +119,7 @@ export default function EditProductPage() {
       const data = {
         ...formData,
         mrp: parseFloat(formData.mrp),
-        sale_price: formData.sale_price ? parseFloat(formData.sale_price) : null,
+        sale_price: parseFloat(formData.sale_price || formData.mrp),
         stock_quantity: formData.stock_quantity ? parseInt(formData.stock_quantity) : 0,
         weight_kg: formData.weight_kg ? parseFloat(formData.weight_kg) : null,
         height_cm: formData.height_cm ? parseInt(formData.height_cm) : null
@@ -131,7 +129,7 @@ export default function EditProductPage() {
       showToast('Product updated successfully!', 'success');
       setTimeout(() => navigate('/vendor/products'), 1500);
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to update product', 'error');
+      showToast(error.message || 'Failed to update product', 'error');
     } finally {
       setSaving(false);
     }
@@ -143,7 +141,7 @@ export default function EditProductPage() {
       setImages(prev => [...prev, response.image]);
       showToast('Image uploaded successfully', 'success');
     } catch (error) {
-      showToast('Failed to upload image', 'error');
+      showToast(error.message || 'Failed to upload image', 'error');
       throw error;
     }
   };
@@ -151,10 +149,10 @@ export default function EditProductPage() {
   const handleImageDelete = async (imageId) => {
     try {
       await vendorService.deleteProductImage(id, imageId);
-      setImages(prev => prev.filter(img => img.image_id !== imageId));
+      setImages(prev => prev.filter(img => img.id !== imageId));
       showToast('Image deleted successfully', 'success');
     } catch (error) {
-      showToast('Failed to delete image', 'error');
+      showToast(error.message || 'Failed to delete image', 'error');
       throw error;
     }
   };
@@ -231,20 +229,7 @@ export default function EditProductPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Short Description
-              </label>
-              <textarea
-                name="short_description"
-                value={formData.short_description}
-                onChange={handleChange}
-                rows={2}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Full Description
+                Description
               </label>
               <textarea
                 name="description"

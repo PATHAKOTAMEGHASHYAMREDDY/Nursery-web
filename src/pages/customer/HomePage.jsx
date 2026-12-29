@@ -1,10 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import CustomerLayout from '../../customer/layouts/CustomerLayout';
+import HeroBanner from '../../customer/components/HeroBanner';
 import ProductCard from '../../customer/components/ProductCard';
 import { getProducts } from '../../shared/services/productService';
 import { getCategories } from '../../shared/services/categoryService';
 import { getActiveBanners } from '../../shared/services/bannerService';
+import { pluralize } from '../../shared/utils/product';
+
+const HIGHLIGHTS = [
+  { title: 'Wide Selection', icon: 'M12 21v-9m0 0c0-4 3-7 8-7 0 5-3 8-8 8m0 2c0-3-2.5-5.5-7-5.5C5 13 8 15 12 15' },
+  { title: 'Expert Guidance', icon: 'M8 10h8M8 14h5m-9 6l3-3h11a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v14z' },
+  { title: 'Safe Delivery', icon: 'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z' },
+  { title: 'Secure Payment', icon: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3zm-3 9l2 2 4-4' },
+];
 
 export default function HomePage() {
   const [featuredProducts, setFeaturedProducts] = useState([]);
@@ -14,61 +23,41 @@ export default function HomePage() {
 
   useEffect(() => {
     const fetchData = async () => {
-      try {
-        // Fetch featured/latest products
-        const productsRes = await getProducts({ limit: 8, sortBy: 'createdAt', sortOrder: 'desc' });
-        setFeaturedProducts(productsRes.products || []);
+      // Each part loads on its own: one failure must not hide the others
+      const [productsRes, categoriesRes, bannersRes] = await Promise.allSettled([
+        getProducts({ limit: 8, sortBy: 'createdAt', sortOrder: 'desc' }),
+        getCategories({ includeCount: true }),
+        getActiveBanners(),
+      ]);
 
-        // Fetch categories with product counts
-        const categoriesRes = await getCategories({ includeCount: true });
-        setCategories(categoriesRes.categories || []); // Show all categories
-        
-        // Fetch active banners
-        const bannersRes = await getActiveBanners();
-        setBanners(bannersRes?.data || []);
-      } catch (error) {
-        console.error('Failed to fetch data:', error);
-      } finally {
-        setLoading(false);
-      }
+      setFeaturedProducts(productsRes.value?.products || []);
+      setCategories(categoriesRes.value?.categories || []);
+      setBanners(bannersRes.value?.data || []);
+      setLoading(false);
     };
 
     fetchData();
   }, []);
   
-  // Get the first active banner or use default
-  const activeBanner = banners.length > 0 ? banners[0] : {
-    title: 'Welcome to GreenLeaf Nursery',
-    subtitle: 'Bring nature home with our beautiful collection of plants',
-    image_url: '/Nursery-Background.jpeg'
-  };
-
   return (
     <CustomerLayout>
       <div className="min-h-screen bg-cream-100">
-        {/* Hero Section */}
-        <section 
-          className="relative bg-cover bg-center bg-no-repeat py-20 sm:py-24 md:py-32 lg:py-40"
-          style={{ backgroundImage: `url(${activeBanner.image_url})` }}
-        >
-          {/* Overlay for text visibility */}
-          <div className="absolute inset-0 bg-black bg-opacity-50"></div>
-          
-          {/* Content */}
-          <div className="relative container mx-auto px-4 text-center z-10">
-            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-3 sm:mb-4 text-white drop-shadow-lg leading-tight">
-              {activeBanner.title}
-            </h1>
-            <p className="text-lg sm:text-xl md:text-2xl lg:text-3xl mb-6 sm:mb-8 text-white drop-shadow-md max-w-3xl mx-auto">
-              {activeBanner.subtitle}
-            </p>
-            <Link
-              to="/products"
-              className="inline-block bg-white text-primary-500 px-6 py-3 sm:px-8 sm:py-4 rounded-lg font-semibold text-base sm:text-lg hover:bg-cream-50 transition-colors shadow-lg hover:shadow-xl transform hover:scale-105"
-            >
-              Shop Now
-            </Link>
-          </div>
+        <HeroBanner banners={banners} />
+
+        {/* Why shop here */}
+        <section className="bg-white border-b border-border-light">
+          <ul className="container mx-auto px-4 py-6 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {HIGHLIGHTS.map(({ title, icon }) => (
+              <li key={title} className="flex items-center gap-3">
+                <span className="flex-shrink-0 w-10 h-10 rounded-full bg-primary-50 text-primary-500 flex items-center justify-center">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={icon} />
+                  </svg>
+                </span>
+                <span className="text-sm font-semibold text-text">{title}</span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* Categories Preview */}
@@ -94,10 +83,10 @@ export default function HomePage() {
                 <Link
                   key={category.category_id || category.id}
                   to={`/products?category=${category.slug}`}
-                  className="bg-white rounded-lg shadow-md p-3 sm:p-4 md:p-6 text-center hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+                  className="group bg-white rounded-2xl border border-border-light shadow-sm p-4 md:p-6 text-center hover:shadow-lg hover:border-primary-300 hover:-translate-y-1 transition-all duration-300"
                 >
                   {category.image_url ? (
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 mx-auto mb-2 sm:mb-3 md:mb-4 rounded-full overflow-hidden">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 mx-auto mb-2 sm:mb-3 md:mb-4 rounded-full overflow-hidden ring-4 ring-primary-50 transition-transform duration-300 group-hover:scale-110">
                       <img
                         src={category.image_url}
                         alt={category.name}
@@ -105,7 +94,7 @@ export default function HomePage() {
                       />
                     </div>
                   ) : (
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 bg-cream-200 rounded-full mx-auto mb-2 sm:mb-3 md:mb-4 flex items-center justify-center">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 bg-gradient-to-br from-primary-50 to-primary-200 rounded-full mx-auto mb-2 sm:mb-3 md:mb-4 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
                       <svg
                         className="w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10 text-primary-500"
                         fill="none"
@@ -116,7 +105,7 @@ export default function HomePage() {
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           strokeWidth={2}
-                          d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+                          d="M12 21v-9m0 0c0-4 3-7 8-7 0 5-3 8-8 8m0 2c0-3-2.5-5.5-7-5.5C5 13 8 15 12 15"
                         />
                       </svg>
                     </div>
@@ -126,7 +115,7 @@ export default function HomePage() {
                   </h3>
                   {category.product_count !== undefined && (
                     <p className="text-xs md:text-sm text-text-muted">
-                      {category.product_count} {category.product_count === 1 ? 'product' : 'products'}
+                      {pluralize(category.product_count, 'product')}
                     </p>
                   )}
                 </Link>
@@ -146,13 +135,13 @@ export default function HomePage() {
               <h2 className="text-2xl sm:text-3xl font-bold text-primary-700">
                 Latest Products
               </h2>
-              <Link to="/products" className="text-primary-500 hover:text-primary-600 font-medium text-sm sm:text-base">
+              <Link to="/products" className="rounded-full border border-primary-500 px-4 py-2 text-primary-500 hover:bg-primary-500 hover:text-white transition-colors font-medium text-sm">
                 View All →
               </Link>
             </div>
             
             {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="bg-white rounded-lg shadow-md overflow-hidden animate-pulse">
                     <div className="h-48 sm:h-56 bg-cream-200"></div>
@@ -165,7 +154,7 @@ export default function HomePage() {
                 ))}
               </div>
             ) : featuredProducts.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
                 {featuredProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
@@ -176,29 +165,29 @@ export default function HomePage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                 </svg>
                 <h3 className="text-base sm:text-lg font-medium text-text mb-2">No products yet</h3>
-                <p className="text-sm sm:text-base text-text-muted">Vendors can add products to get started!</p>
+                <p className="text-sm sm:text-base text-text-muted">Please check back soon.</p>
               </div>
             )}
           </div>
         </section>
 
         {/* CTA Section */}
-        <section className="bg-gradient-to-r from-primary-500 to-primary-600 text-white py-12 sm:py-16">
+        <section className="leaf-band text-white py-12 sm:py-16">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4">Start Your Green Journey Today</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4 text-white">Start Your Green Journey Today</h2>
             <p className="text-lg sm:text-xl text-cream-100 mb-6 sm:mb-8 max-w-2xl mx-auto">
               Transform your space with our carefully curated collection of plants
             </p>
             <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center">
               <Link
                 to="/products"
-                className="w-full sm:w-auto bg-white text-primary-500 px-6 sm:px-8 py-3 rounded-lg font-semibold hover:bg-cream-50 transition-colors"
+                className="w-full sm:w-auto bg-white text-primary-500 px-6 sm:px-8 py-3 rounded-full font-semibold hover:bg-cream-50 transition-colors"
               >
                 Browse Products
               </Link>
               <Link
                 to="/about"
-                className="w-full sm:w-auto border-2 border-white text-white px-6 sm:px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-primary-500 transition-colors"
+                className="w-full sm:w-auto border-2 border-white text-white px-6 sm:px-8 py-3 rounded-full font-semibold hover:bg-white hover:text-primary-500 transition-colors"
               >
                 Learn More
               </Link>

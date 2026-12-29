@@ -58,7 +58,6 @@ export default function ImageUpload({
 
   return (
     <>
-      {/* FIX: Render ConfirmModal for delete confirmations */}
       <ConfirmModal {...confirmState} />
       
       <div className="space-y-4">
@@ -115,7 +114,7 @@ export default function ImageUpload({
                 <button
                   type="button"
                   onClick={() => handleDelete(image.id || image.image_id)}
-                  className="absolute top-2 right-2 bg-red-600 text-white p-1.5 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="absolute top-2 right-2 bg-red-600 text-white p-1.5 rounded md:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -138,15 +137,6 @@ export default function ImageUpload({
         </div>
       )}
     </div>
-
-      <ConfirmModal
-        isOpen={confirmState.isOpen}
-        title={confirmState.title}
-        message={confirmState.message}
-        type={confirmState.type}
-        onConfirm={confirmState.onConfirm}
-        onCancel={confirmState.onCancel}
-      />
     </>
   );
 }

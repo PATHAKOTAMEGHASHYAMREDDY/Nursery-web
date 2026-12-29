@@ -95,7 +95,16 @@ export const resendOTP = async (email, purpose) => {
   return response;
 };
 
+/**
+ * Check a password reset OTP without using it up
+ */
+export const verifyResetOTP = async (email, otp) => {
+  const response = await axiosInstance.post('/auth/verify-reset-otp', { email, otp });
+  return response;
+};
+
 export const authService = {
+  verifyResetOTP,
   loginWithPassword,
   requestRegisterOTP,
   verifyRegisterOTP,

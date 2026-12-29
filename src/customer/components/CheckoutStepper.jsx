@@ -2,13 +2,12 @@ import PropTypes from 'prop-types';
 
 const steps = [
   { number: 1, title: 'Address', description: 'Shipping details' },
-  { number: 2, title: 'Payment', description: 'Payment method' },
-  { number: 3, title: 'Review', description: 'Confirm order' },
+  { number: 2, title: 'Payment', description: 'Review and pay' },
 ];
 
 const CheckoutStepper = ({ currentStep }) => {
   return (
-    <div className="mb-8">
+    <div className="mb-16">
       <div className="flex items-center justify-between">
         {steps.map((step, index) => (
           <div key={step.number} className="flex items-center flex-1">
@@ -35,7 +34,7 @@ const CheckoutStepper = ({ currentStep }) => {
               </div>
 
               {/* Step Label */}
-              <div className="absolute top-12 text-center whitespace-nowrap">
+              <div className={`absolute top-12 whitespace-nowrap ${index === 0 ? 'left-0 text-left' : 'text-center'}`}>
                 <div
                   className={`text-sm font-semibold ${
                     currentStep >= step.number ? 'text-green-600' : 'text-gray-500'

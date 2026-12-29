@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import Button from '../../shared/components/Button';
 import { useCart } from '../../shared/hooks/useCart';
 import { formatCurrency } from '../../shared/utils/formatters';
+import { pluralize } from '../../shared/utils/product';
 
 const CartSummary = () => {
   const { subtotal, cartCount } = useCart();
@@ -16,13 +17,18 @@ const CartSummary = () => {
       {/* Price Breakdown */}
       <div className="space-y-3 mb-6 pb-6 border-b">
         <div className="flex justify-between text-gray-700">
-          <span>Subtotal ({cartCount} items)</span>
+          <span>Subtotal ({pluralize(cartCount, 'item')})</span>
           <span>{formatCurrency(subtotal)}</span>
         </div>
 
         <div className="flex justify-between text-gray-700">
           <span>Tax (GST 18%)</span>
           <span>{formatCurrency(tax)}</span>
+        </div>
+
+        <div className="flex justify-between text-gray-700">
+          <span>Shipping</span>
+          <span className="text-sm text-gray-500">Added at checkout</span>
         </div>
       </div>
 

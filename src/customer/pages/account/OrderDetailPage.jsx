@@ -3,17 +3,10 @@ import { useParams, Link } from 'react-router-dom';
 import { useToast } from '../../../shared/context/ToastContext';
 import { orderService } from '../../../shared/services/orderService';
 import { reviewService } from '../../../shared/services/reviewService';
-import { formatPrice } from '../../../shared/utils/formatters';
+import { formatDate, formatPrice } from '../../../shared/utils/formatters';
+import { showPlaceholder, PLACEHOLDER_IMAGE } from '../../../shared/utils/product';
+import { orderStatusColor, orderStatusLabel, readableStatus } from '../../../shared/constants/orderStatus';
 import ReviewModal from '../../components/ReviewModal';
-
-const statusColors = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  confirmed: 'bg-blue-100 text-blue-800',
-  paid: 'bg-green-100 text-green-800',
-  shipped: 'bg-indigo-100 text-indigo-800',
-  delivered: 'bg-green-100 text-green-800',
-  cancelled: 'bg-red-100 text-red-800'
-};
 
 const orderTimeline = [
   { status: 'pending', label: 'Order Placed', icon: '📝' },
@@ -46,8 +39,16 @@ export default function OrderDetailPage() {
 
   const checkExistingReviews = async () => {
     try {
-      const response = await reviewService.getMyReviews();
-      const myReviews = response.reviews || [];
+      // Read every page of reviews, not only the first
+      const myReviews = [];
+      let page = 1;
+      let pages = 1;
+      do {
+        const response = await reviewService.getMyReviews({ page, limit: 100 });
+        myReviews.push(...(response.reviews || []));
+        pages = response.pagination?.pages || 1;
+        page += 1;
+      } while (page <= pages);
       
       // Create a set of product IDs that have been reviewed
       const reviewedIds = new Set(
@@ -66,7 +67,7 @@ export default function OrderDetailPage() {
       const response = await orderService.getOrderById(orderId);
       setOrder(response.order);
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to load order details', 'error');
+      showToast(error.message || 'Failed to load order details', 'error');
     } finally {
       setLoading(false);
     }
@@ -98,7 +99,7 @@ export default function OrderDetailPage() {
       setReviewModalOpen(false);
       setSelectedProduct(null);
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to submit review', 'error');
+      showToast(error.message || 'Failed to submit review', 'error');
     } finally {
       setSubmittingReview(false);
     }
@@ -143,25 +144,28 @@ export default function OrderDetailPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Order #{order.order_number}</h1>
             <p className="text-gray-600 mt-1">
-              Placed on {new Date(order.created_at).toLocaleDateString('en-US', { 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-              })}
+              Placed on {formatDate(order.created_at, { month: 'long', hour: '2-digit', minute: '2-digit' })}
             </p>
           </div>
-          <span className={`px-4 py-2 rounded-full text-sm font-medium ${statusColors[order.status]}`}>
-            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+          <span className={`self-start sm:self-auto px-4 py-1.5 rounded-full text-sm font-medium ${orderStatusColor(order.status)}`}>
+            {orderStatusLabel(order.status)}
           </span>
         </div>
       </div>
 
+      {order.status === 'cancelled' && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+          <p className="text-red-800 font-medium">This order has been cancelled.</p>
+          {order.cancelled_reason && (
+            <p className="text-red-700 text-sm mt-1">Reason: {order.cancelled_reason}</p>
+          )}
+        </div>
+      )}
+
       {/* Order Timeline */}
       {order.status !== 'cancelled' && (
-        <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-6">Order Tracking</h2>
+        <div className="bg-white rounded-lg border border-gray-200 px-3 py-5 sm:p-6 mb-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-6 px-1 sm:px-0">Order Tracking</h2>
           
           {/* Expected Delivery Date */}
           {order.expected_delivery_date && order.status === 'shipped' && (
@@ -173,12 +177,7 @@ export default function OrderDetailPage() {
                 <div>
                   <p className="text-sm font-medium text-blue-900">Expected Delivery</p>
                   <p className="text-sm text-blue-700">
-                    {new Date(order.expected_delivery_date).toLocaleDateString('en-US', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric'
-                    })}
+                    {formatDate(order.expected_delivery_date, { weekday: 'long', month: 'long' })}
                   </p>
                 </div>
               </div>
@@ -219,7 +218,7 @@ export default function OrderDetailPage() {
                 return (
                   <div key={step.status} className="flex flex-col items-center">
                     <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center text-lg mb-2 transition-colors ${
+                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-lg mb-2 transition-colors ${
                         isCompleted
                           ? 'bg-green-600 text-white'
                           : 'bg-gray-200 text-gray-400'
@@ -227,7 +226,7 @@ export default function OrderDetailPage() {
                     >
                       {step.icon}
                     </div>
-                    <p className={`text-xs font-medium text-center max-w-[80px] ${
+                    <p className={`text-[10px] sm:text-xs font-medium text-center max-w-[52px] sm:max-w-[80px] ${
                       isCompleted ? 'text-gray-900' : 'text-gray-500'
                     }`}>
                       {step.label}
@@ -247,13 +246,12 @@ export default function OrderDetailPage() {
           {order.items && order.items.map((item, index) => (
             <div key={item.id || `item-${index}`} className="flex gap-4 pb-4 border-b border-gray-100 last:border-0 last:pb-0">
               <div className="w-20 h-20 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0">
-                {item.product_image && (
-                  <img
-                    src={item.product_image}
-                    alt={item.product_name}
-                    className="w-full h-full object-cover"
-                  />
-                )}
+                <img
+                  src={item.product_image || PLACEHOLDER_IMAGE}
+                  alt={item.product_name}
+                  onError={showPlaceholder}
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="font-medium text-gray-900">{item.product_name}</h3>
@@ -283,7 +281,7 @@ export default function OrderDetailPage() {
                 )}
               </div>
               <div className="text-right">
-                <p className="font-semibold text-gray-900">{formatPrice(item.sale_price || item.price)}</p>
+                <p className="font-semibold text-gray-900">{formatPrice(item.sale_price || item.mrp)}</p>
                 <p className="text-sm text-gray-600">each</p>
               </div>
             </div>
@@ -297,11 +295,9 @@ export default function OrderDetailPage() {
         <div className="bg-white rounded-lg border border-gray-200 p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Shipping Address</h2>
           <div className="text-gray-600 space-y-1">
-            <p className="font-medium text-gray-900">{order.shipping_full_name}</p>
-            <p>{order.shipping_address_line1}</p>
-            {order.shipping_address_line2 && <p>{order.shipping_address_line2}</p>}
-            <p>{order.shipping_city}, {order.shipping_state} {order.shipping_postal_code}</p>
-            <p>{order.shipping_country}</p>
+            <p className="font-medium text-gray-900">{order.shipping_name}</p>
+            <p>{order.shipping_address}</p>
+            <p>{order.shipping_city}, {order.shipping_state} - {order.shipping_pin}</p>
             <p className="pt-2">Phone: {order.shipping_phone}</p>
           </div>
         </div>
@@ -322,10 +318,10 @@ export default function OrderDetailPage() {
             )}
             <div className="flex justify-between text-gray-600">
               <span>Shipping</span>
-              <span>{order.shipping_cost > 0 ? formatPrice(order.shipping_cost) : 'Free'}</span>
+              <span>{order.shipping_charge > 0 ? formatPrice(order.shipping_charge) : 'Free'}</span>
             </div>
             <div className="flex justify-between text-gray-600">
-              <span>Tax</span>
+              <span>Tax (GST 18%)</span>
               <span>{formatPrice(order.tax_amount)}</span>
             </div>
             <div className="pt-3 border-t border-gray-200 flex justify-between text-lg font-bold text-gray-900">
@@ -338,8 +334,8 @@ export default function OrderDetailPage() {
           <div className="mt-6 pt-6 border-t border-gray-200">
             <h3 className="text-sm font-medium text-gray-900 mb-2">Payment Information</h3>
             <div className="text-sm text-gray-600 space-y-1">
-              <p>Method: {order.payment_method.toUpperCase()}</p>
-              <p className="capitalize">Status: {order.payment_status.replace('_', ' ')}</p>
+              <p>Method: {(order.payment_method || '-').toUpperCase()}</p>
+              <p>Status: {readableStatus(order.payment_status)}</p>
               {order.razorpay_payment_id && (
                 <p className="text-xs text-gray-500 mt-2">Payment ID: {order.razorpay_payment_id}</p>
               )}
@@ -355,9 +351,13 @@ export default function OrderDetailPage() {
           If you have any questions about your order, please contact our support team.
         </p>
         <div className="flex gap-3">
-          <button className="px-4 py-2 bg-white border border-green-300 text-green-700 rounded-lg text-sm font-medium hover:bg-green-50 transition-colors">
+          <Link
+            to="/contact"
+            state={{ subject: `Order #${order.order_number}` }}
+            className="px-4 py-2 bg-white border border-green-300 text-green-700 rounded-lg text-sm font-medium hover:bg-green-50 transition-colors"
+          >
             Contact Support
-          </button>
+          </Link>
         </div>
       </div>
 

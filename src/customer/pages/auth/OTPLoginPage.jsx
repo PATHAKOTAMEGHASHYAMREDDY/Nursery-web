@@ -44,7 +44,7 @@ export default function OTPLoginPage() {
       await authService.requestLoginOTP(email);
       setStep('otp');
       setResendTimer(60);
-      showToast('OTP sent to your email', 'success');
+      showToast('If an account exists with this email, an OTP has been sent', 'success');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to send OTP');
       showToast(err.response?.data?.message || 'Failed to send OTP', 'error');
@@ -89,7 +89,7 @@ export default function OTPLoginPage() {
       await authService.resendOTP(email, 'login');
       setResendTimer(60);
       setOtp('');
-      showToast('New OTP sent to your email', 'success');
+      showToast('If an account exists with this email, a new OTP has been sent', 'success');
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to resend OTP', 'error');
     } finally {
@@ -98,7 +98,7 @@ export default function OTPLoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center leaf-page py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full">
         {/* Header */}
         <div className="text-center mb-8">
@@ -112,12 +112,12 @@ export default function OTPLoginPage() {
           <p className="mt-2 text-gray-600">
             {step === 'email' 
               ? 'Enter your email to receive a login OTP' 
-              : `We've sent a 6-digit code to ${email}`}
+              : `Enter the 6-digit code sent to ${email}`}
           </p>
         </div>
 
         {/* Form */}
-        <div className="bg-white rounded-lg border border-gray-200 p-8">
+        <div className="bg-white rounded-2xl border border-border-light shadow-lg p-6 sm:p-8">
           {step === 'email' ? (
             <form onSubmit={handleRequestOTP} className="space-y-6">
               <Input

@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { getVendorCoupons, createCoupon, updateCoupon, deleteCoupon } from '../../shared/services/vendorService';
 import { useToast } from '../../shared/context/ToastContext';
+import { toDateInputValue } from '../../shared/utils/formatters';
+import { useListLoader, safePagination } from '../../shared/hooks/useListLoader';
 import { useConfirm } from '../../shared/hooks/useConfirm';
 import ConfirmModal from '../../shared/components/ConfirmModal';
 
@@ -26,11 +28,7 @@ export default function CouponsPage() {
   const { showToast } = useToast();
   const { confirmState, confirm } = useConfirm();
 
-  useEffect(() => {
-    fetchCoupons();
-  }, [pagination.page, filter]);
-
-  const fetchCoupons = async () => {
+  const fetchCoupons = async (isCurrent = () => true) => {
     try {
       setLoading(true);
       const response = await getVendorCoupons({
@@ -38,14 +36,21 @@ export default function CouponsPage() {
         limit: pagination.limit,
         status: filter
       });
+      if (!isCurrent()) return;
       setCoupons(response.coupons);
-      setPagination(response.pagination);
+      setPagination(safePagination(response.pagination));
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Failed to fetch coupons:', error);
-      showToast('Failed to load coupons', 'error');
+      showToast(error.message || 'Failed to load coupons', 'error');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
+  };
+
+  const changeFilter = (value) => {
+    setFilter(value);
+    setPagination(prev => ({ ...prev, page: 1 }));
   };
 
   const handleSubmit = async (e) => {
@@ -63,7 +68,7 @@ export default function CouponsPage() {
       fetchCoupons();
     } catch (error) {
       console.error('Failed to save coupon:', error);
-      showToast(error.response?.data?.message || 'Failed to save coupon', 'error');
+      showToast(error.message || 'Failed to save coupon', 'error');
     }
   };
 
@@ -77,8 +82,8 @@ export default function CouponsPage() {
       min_order_value: coupon.min_order_value || '',
       max_discount: coupon.max_discount || '',
       usage_limit: coupon.usage_limit || '',
-      valid_from: coupon.valid_from.split('T')[0],
-      valid_to: coupon.valid_to.split('T')[0],
+      valid_from: toDateInputValue(coupon.valid_from),
+      valid_to: toDateInputValue(coupon.valid_to),
       is_active: coupon.is_active
     });
     setShowModal(true);
@@ -99,7 +104,7 @@ export default function CouponsPage() {
       fetchCoupons();
     } catch (error) {
       console.error('Failed to delete coupon:', error);
-      showToast('Failed to delete coupon', 'error');
+      showToast(error.message || 'Failed to delete coupon', 'error');
     }
   };
 
@@ -131,7 +136,8 @@ export default function CouponsPage() {
     return new Date(dateString).toLocaleDateString('en-IN', {
       year: 'numeric',
       month: 'short',
-      day: 'numeric'
+      day: 'numeric',
+      timeZone: 'Asia/Kolkata'
     });
   };
 
@@ -141,6 +147,8 @@ export default function CouponsPage() {
     if (new Date(coupon.valid_from) > new Date()) return { text: 'Scheduled', color: 'bg-blue-100 text-blue-800' };
     return { text: 'Active', color: 'bg-green-100 text-green-800' };
   };
+
+  useListLoader(fetchCoupons, [pagination.page, filter]);
 
   return (
     <>
@@ -164,27 +172,27 @@ export default function CouponsPage() {
 
         {/* Filters */}
         <div className="bg-white p-4 rounded-lg shadow">
-          <div className="flex space-x-4">
+          <div className="flex flex-wrap gap-2 sm:gap-4">
             <button
-              onClick={() => setFilter('')}
+              onClick={() => changeFilter('')}
               className={`px-4 py-2 rounded-md ${!filter ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
             >
               All
             </button>
             <button
-              onClick={() => setFilter('active')}
+              onClick={() => changeFilter('active')}
               className={`px-4 py-2 rounded-md ${filter === 'active' ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
             >
               Active
             </button>
             <button
-              onClick={() => setFilter('expired')}
+              onClick={() => changeFilter('expired')}
               className={`px-4 py-2 rounded-md ${filter === 'expired' ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
             >
               Expired
             </button>
             <button
-              onClick={() => setFilter('inactive')}
+              onClick={() => changeFilter('inactive')}
               className={`px-4 py-2 rounded-md ${filter === 'inactive' ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
             >
               Inactive
@@ -274,7 +282,7 @@ export default function CouponsPage() {
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {formatCurrency(coupon.min_order_value)}
+                          {formatCurrency(coupon.min_order_value || 0)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {coupon.used_count} / {coupon.usage_limit || '∞'}

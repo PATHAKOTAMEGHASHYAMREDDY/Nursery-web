@@ -2,17 +2,9 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../../shared/context/ToastContext';
 import { orderService } from '../../../shared/services/orderService';
-import { formatPrice } from '../../../shared/utils/formatters';
-
-const statusColors = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  confirmed: 'bg-blue-100 text-blue-800',
-  processing: 'bg-purple-100 text-purple-800',
-  shipped: 'bg-indigo-100 text-indigo-800',
-  delivered: 'bg-green-100 text-green-800',
-  cancelled: 'bg-red-100 text-red-800',
-  failed: 'bg-gray-100 text-gray-800'
-};
+import { formatDate, formatPrice } from '../../../shared/utils/formatters';
+import { pluralize, showPlaceholder, PLACEHOLDER_IMAGE } from '../../../shared/utils/product';
+import { orderStatusColor, orderStatusLabel } from '../../../shared/constants/orderStatus';
 
 export default function OrdersPage() {
   const { showToast } = useToast();
@@ -46,7 +38,7 @@ export default function OrdersPage() {
         total: response.pagination.total
       }));
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to load orders', 'error');
+      showToast(error.message || 'Failed to load orders', 'error');
     } finally {
       setLoading(false);
     }
@@ -130,21 +122,17 @@ export default function OrdersPage() {
                 <div>
                   <div className="flex items-center gap-3 mb-2">
                     <h3 className="font-semibold text-gray-900">Order #{order.order_number}</h3>
-                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[order.status]}`}>
-                      {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${orderStatusColor(order.status)}`}>
+                      {orderStatusLabel(order.status)}
                     </span>
                   </div>
                   <p className="text-sm text-gray-600">
-                    Placed on {new Date(order.created_at).toLocaleDateString('en-US', { 
-                      year: 'numeric', 
-                      month: 'long', 
-                      day: 'numeric' 
-                    })}
+                    Placed on {formatDate(order.created_at, { month: 'long' })}
                   </p>
                 </div>
                 <div className="text-right">
                   <p className="text-2xl font-bold text-gray-900">{formatPrice(order.total_amount)}</p>
-                  <p className="text-sm text-gray-600">{order.items_count} item(s)</p>
+                  <p className="text-sm text-gray-600">{pluralize(order.items_count, 'item')}</p>
                 </div>
               </div>
 
@@ -157,13 +145,12 @@ export default function OrdersPage() {
                         key={idx}
                         className="w-12 h-12 rounded-lg bg-gray-100 border-2 border-white overflow-hidden"
                       >
-                        {item.product_image && (
-                          <img
-                            src={item.product_image}
-                            alt={item.product_name}
-                            className="w-full h-full object-cover"
-                          />
-                        )}
+                        <img
+                          src={item.product_image || PLACEHOLDER_IMAGE}
+                          alt={item.product_name}
+                          onError={showPlaceholder}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
                     ))}
                     {order.items.length > 3 && (

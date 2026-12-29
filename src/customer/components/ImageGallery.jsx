@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
+import { PLACEHOLDER_IMAGE } from '../../shared/utils/product';
 
 const ImageGallery = ({ images = [], productName = 'Product' }) => {
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -8,7 +9,7 @@ const ImageGallery = ({ images = [], productName = 'Product' }) => {
   // Fallback if no images provided
   const displayImages = images.length > 0 
     ? images 
-    : [{ image_url: 'https://via.placeholder.com/600x600/22c55e/ffffff?text=No+Image', id: 'fallback' }];
+    : [{ image_url: PLACEHOLDER_IMAGE, id: 'fallback' }];
 
   const currentImage = displayImages[selectedIndex];
 
@@ -18,7 +19,7 @@ const ImageGallery = ({ images = [], productName = 'Product' }) => {
 
   const getImageUrl = (image, index) => {
     if (imageError[index]) {
-      return 'https://via.placeholder.com/600x600/22c55e/ffffff?text=Image+Not+Found';
+      return PLACEHOLDER_IMAGE;
     }
     return image.image_url || image.url;
   };

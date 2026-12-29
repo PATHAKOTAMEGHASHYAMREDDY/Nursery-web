@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useDebounce } from '../../shared/hooks/useDebounce';
 
 const SearchBar = () => {
   const [query, setQuery] = useState('');
-  const debouncedQuery = useDebounce(query, 300);
   const navigate = useNavigate();
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (query.trim()) {
-      navigate(`/shop?search=${encodeURIComponent(query.trim())}`);
+      navigate(`/search?q=${encodeURIComponent(query.trim())}`);
     }
   };
 
@@ -21,10 +19,10 @@ const SearchBar = () => {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search for plants..."
-        className="w-full pl-10 pr-4 py-3 text-base border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white min-h-[44px]"
+        className="w-full pl-11 pr-10 py-3 text-base border border-border-light rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-cream-50 focus:bg-white min-h-[44px]"
       />
       <svg
-        className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-text-muted pointer-events-none"
+        className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-text-muted pointer-events-none"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"

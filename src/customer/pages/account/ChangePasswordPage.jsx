@@ -76,7 +76,7 @@ export default function ChangePasswordPage() {
         confirm_password: ''
       });
     } catch (error) {
-      const message = error.response?.data?.message || 'Failed to change password';
+      const message = error.message || 'Failed to change password';
       showToast(message, 'error');
       
       // If current password is wrong, set error on that field

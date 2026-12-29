@@ -32,13 +32,6 @@ export const loadRazorpayScript = () => {
  * @returns {Promise<void>}
  */
 export const displayRazorpay = async (options, onSuccess, onFailure) => {
-  console.log('🔐 Razorpay - Starting payment flow');
-  console.log('  Options:', {
-    amount: options.amount,
-    currency: options.currency,
-    orderId: options.orderId,
-    keyId: import.meta.env.VITE_RAZORPAY_KEY_ID
-  });
 
   const loaded = await loadRazorpayScript();
 
@@ -48,20 +41,15 @@ export const displayRazorpay = async (options, onSuccess, onFailure) => {
     return;
   }
 
-  console.log('✅ Razorpay - SDK loaded successfully');
-
   const razorpayOptions = {
-    key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+    key: options.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
     amount: options.amount, // Amount in paise
     currency: options.currency || 'INR',
     name: options.name || 'Green Nursery',
     description: options.description || 'Order Payment',
-    image: options.image || '/logo.png',
+    image: options.image || `${window.location.origin}/logo.svg`,
     order_id: options.orderId,
     handler: function (response) {
-      console.log('✅ Razorpay - Payment successful');
-      console.log('  Payment ID:', response.razorpay_payment_id);
-      console.log('  Order ID:', response.razorpay_order_id);
       onSuccess({
         razorpayPaymentId: response.razorpay_payment_id,
         razorpayOrderId: response.razorpay_order_id,
@@ -79,15 +67,12 @@ export const displayRazorpay = async (options, onSuccess, onFailure) => {
     },
     modal: {
       ondismiss: function () {
-        console.log('⚠️ Razorpay - Payment modal dismissed by user');
         onFailure(new Error('Payment cancelled by user'));
       },
       escape: false,
       backdropclose: false,
     },
   };
-
-  console.log('📱 Razorpay - Opening payment modal...');
   
   try {
     const razorpay = new window.Razorpay(razorpayOptions);

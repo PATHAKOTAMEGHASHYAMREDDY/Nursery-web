@@ -88,6 +88,15 @@ const Sidebar = ({ isOpen, onClose }) => {
       ),
     },
     {
+      title: 'Messages',
+      path: '/vendor/messages',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+      ),
+    },
+    {
       title: 'Banners',
       path: '/vendor/banners',
       icon: (
@@ -110,30 +119,30 @@ const Sidebar = ({ isOpen, onClose }) => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white shadow-sm transform transition-transform duration-300 ease-in-out overflow-y-auto ${
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-gradient-to-b from-primary-700 to-primary-900 text-white transform transition-transform duration-300 ease-in-out overflow-y-auto ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
         {/* Logo */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
           <Link to="/vendor/dashboard" className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl flex items-center justify-center shadow-sm">
+            <div className="w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center">
               <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
               </svg>
             </div>
             <div>
-              <h1 className="text-base font-bold text-gray-900">GreenLeaf</h1>
-              <p className="text-xs text-gray-500">Vendor</p>
+              <h1 className="text-base font-bold text-white">GreenLeaf</h1>
+              <p className="text-xs text-primary-200">Vendor</p>
             </div>
           </Link>
 
           {/* Close button (mobile) */}
           <button
             onClick={onClose}
-            className="lg:hidden p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            className="lg:hidden p-2 hover:bg-white/10 rounded-lg transition-colors"
           >
-            <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -149,11 +158,11 @@ const Sidebar = ({ isOpen, onClose }) => {
                 onClick={() => onClose()}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                   isActive(item.path)
-                    ? 'bg-primary-50 text-primary-700 shadow-sm'
-                    : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
+                    ? 'bg-white/15 text-white shadow-sm'
+                    : 'text-primary-100 hover:bg-white/10 hover:text-white'
                 }`}
               >
-                <span className={isActive(item.path) ? 'text-primary-600' : 'text-gray-500'}>
+                <span className={isActive(item.path) ? 'text-white' : 'text-primary-300'}>
                   {item.icon}
                 </span>
                 <span>{item.title}</span>

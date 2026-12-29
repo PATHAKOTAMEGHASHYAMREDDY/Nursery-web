@@ -1,18 +1,21 @@
 import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import Button from '../../shared/components/Button';
 import Input from '../../shared/components/Input';
 import { useToast } from '../../shared/context/ToastContext';
+import { sendContactMessage } from '../../shared/services/contactService';
 
 export default function ContactPage() {
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
+  const location = useLocation();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
-    subject: '',
+    subject: location.state?.subject || '',
     message: ''
   });
 
@@ -27,9 +30,9 @@ export default function ContactPage() {
     e.preventDefault();
     setLoading(true);
     
-    // Simulate form submission
-    setTimeout(() => {
-      showToast('Thank you for contacting us! We\'ll get back to you soon.', 'success');
+    try {
+      const response = await sendContactMessage(formData);
+      showToast(response.message, 'success');
       setFormData({
         name: '',
         email: '',
@@ -37,8 +40,11 @@ export default function ContactPage() {
         subject: '',
         message: ''
       });
+    } catch (error) {
+      showToast(error.message || 'Your message could not be sent. Please try again.', 'error');
+    } finally {
       setLoading(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -47,9 +53,9 @@ export default function ContactPage() {
       
       <main className="flex-1 bg-gray-50">
         {/* Hero Section */}
-        <section className="bg-gradient-to-r from-green-600 to-green-700 text-white py-16">
+        <section className="leaf-band text-white py-16">
           <div className="container mx-auto px-4 text-center">
-            <h1 className="text-4xl md:text-5xl font-bold mb-4">Contact Us</h1>
+            <h1 className="text-4xl md:text-5xl font-bold mb-4 text-white">Contact Us</h1>
             <p className="text-xl text-green-100 max-w-2xl mx-auto">
               We'd love to hear from you. Get in touch with our team.
             </p>
@@ -64,7 +70,7 @@ export default function ContactPage() {
               
               <form onSubmit={handleSubmit} className="space-y-4">
                 <Input
-                  label="Your Name *"
+                  label="Your Name"
                   name="name"
                   value={formData.name}
                   onChange={handleChange}
@@ -73,7 +79,7 @@ export default function ContactPage() {
                 />
 
                 <Input
-                  label="Email Address *"
+                  label="Email Address"
                   name="email"
                   type="email"
                   value={formData.email}
@@ -92,7 +98,7 @@ export default function ContactPage() {
                 />
 
                 <Input
-                  label="Subject *"
+                  label="Subject"
                   name="subject"
                   value={formData.subject}
                   onChange={handleChange}
@@ -215,7 +221,8 @@ export default function ContactPage() {
                   What are your shipping charges?
                 </summary>
                 <p className="mt-3 text-gray-700">
-                  Shipping charges vary based on your location and order size. Free shipping is available for orders above ₹999.
+                  Shipping charges depend on your state and are shown at checkout before you pay. See our{' '}
+                  <Link to="/shipping-policy" className="text-green-600 hover:text-green-700 font-medium">Shipping Policy</Link>.
                 </p>
               </details>
 
@@ -224,7 +231,7 @@ export default function ContactPage() {
                   How long does delivery take?
                 </summary>
                 <p className="mt-3 text-gray-700">
-                  Standard delivery takes 3-5 business days for most locations. Express delivery options are also available.
+                  Delivery takes 5-7 working days from order confirmation.
                 </p>
               </details>
 
@@ -242,7 +249,8 @@ export default function ContactPage() {
                   What is your return policy?
                 </summary>
                 <p className="mt-3 text-gray-700">
-                  We offer a 7-day return policy for damaged or unhealthy plants. Contact us within 7 days of delivery for assistance.
+                  Live plants cannot be returned. If a plant arrives damaged or unhealthy, contact us immediately with photos. See our{' '}
+                  <Link to="/refund-policy" className="text-green-600 hover:text-green-700 font-medium">Refund Policy</Link>.
                 </p>
               </details>
             </div>

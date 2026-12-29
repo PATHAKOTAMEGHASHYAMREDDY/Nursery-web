@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './shared/context/AuthContext';
 import { CartProvider } from './shared/context/CartContext';
 import { WishlistProvider } from './shared/context/WishlistContext';
@@ -29,6 +29,8 @@ import AboutPage from './customer/pages/AboutPage';
 import ContactPage from './customer/pages/ContactPage';
 import RefundPolicyPage from './customer/pages/RefundPolicyPage';
 import ShippingPolicyPage from './customer/pages/ShippingPolicyPage';
+import PrivacyPolicyPage from './customer/pages/PrivacyPolicyPage';
+import TermsPage from './customer/pages/TermsPage';
 import TrackOrderPage from './customer/pages/TrackOrderPage';
 
 // Account Pages
@@ -55,6 +57,7 @@ import CustomersPage from './vendor/pages/CustomersPage';
 import CouponsPage from './vendor/pages/CouponsPage';
 import ReviewsPage from './vendor/pages/ReviewsPage';
 import BannersPage from './vendor/pages/BannersPage';
+import MessagesPage from './vendor/pages/MessagesPage';
 import VendorLayout from './vendor/layouts/VendorLayout';
 
 // Shared
@@ -82,6 +85,8 @@ function App() {
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/shipping-policy" element={<ShippingPolicyPage />} />
               <Route path="/refund-policy" element={<RefundPolicyPage />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+              <Route path="/terms-conditions" element={<TermsPage />} />
               <Route path="/track-order" element={<TrackOrderPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<OTPRegisterPage />} />
@@ -90,6 +95,10 @@ function App() {
               <Route path="/products/:slug" element={<ProductDetailPage />} />
               <Route path="/category/:slug" element={<CategoryPage />} />
               <Route path="/search" element={<SearchResultsPage />} />
+
+              {/* Guests can see their cart and wishlist; login is asked at checkout */}
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/wishlist" element={<WishlistPage />} />
 
               {/* Protected Customer Routes */}
               <Route path="/account/*" element={<CustomerRoute><AccountLayout /></CustomerRoute>}>
@@ -101,11 +110,8 @@ function App() {
                 <Route path="change-password" element={<ChangePasswordPage />} />
               </Route>
 
-              <Route path="/cart" element={<CustomerRoute><CartPage /></CustomerRoute>} />
-              <Route path="/wishlist" element={<CustomerRoute><WishlistPage /></CustomerRoute>} />
-
               {/* API Test Page (Development Only) */}
-              <Route path="/test-api" element={<TestAPIPage />} />
+              {import.meta.env.DEV && <Route path="/test-api" element={<TestAPIPage />} />}
 
               <Route
                 path="/checkout"
@@ -139,6 +145,7 @@ function App() {
                 <Route path="coupons" element={<CouponsPage />} />
                 <Route path="reviews" element={<ReviewsPage />} />
                 <Route path="banners" element={<BannersPage />} />
+                <Route path="messages" element={<MessagesPage />} />
               </Route>
 
               {/* 404 Not Found */}

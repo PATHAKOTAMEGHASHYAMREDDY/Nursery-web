@@ -24,10 +24,7 @@ export default function AddressesPage() {
     setLoading(true);
     try {
       const response = await addressService.getAddresses();
-      console.log('Addresses response:', response);
-      // Backend returns array directly after axios unwrapping
-      const addressList = Array.isArray(response) ? response : (response.addresses || response.data || []);
-      setAddresses(addressList);
+      setAddresses(response.data || []);
     } catch (error) {
       console.error('Fetch addresses error:', error);
       showToast(error.message || 'Failed to load addresses', 'error');
@@ -82,19 +79,19 @@ export default function AddressesPage() {
 
   const handleSaveAddress = async (formData) => {
     try {
-      if (editingAddress) {
-        const response = await addressService.updateAddress(editingAddress.id, formData);
-        setAddresses(prev =>
-          prev.map(addr =>
-            addr.id === editingAddress.id ? response : addr
-          )
-        );
-        showToast('Address updated successfully', 'success');
-      } else {
-        const response = await addressService.createAddress(formData);
-        setAddresses(prev => [response, ...prev]);
-        showToast('Address added successfully', 'success');
-      }
+      const response = editingAddress
+        ? await addressService.updateAddress(editingAddress.id, formData)
+        : await addressService.createAddress(formData);
+      const saved = response.data;
+
+      setAddresses(prev => {
+        // Only one address can be the default
+        const others = prev.map(addr => (saved.is_default ? { ...addr, is_default: false } : addr));
+        return editingAddress
+          ? others.map(addr => (addr.id === saved.id ? saved : addr))
+          : [saved, ...others];
+      });
+      showToast(`Address ${editingAddress ? 'updated' : 'added'} successfully`, 'success');
       setIsModalOpen(false);
       setEditingAddress(null);
     } catch (error) {

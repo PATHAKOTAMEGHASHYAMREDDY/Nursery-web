@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getVendorOrder, updateOrderStatus, updateShippingInfo, completeRefund } from '../../shared/services/vendorService';
 import { useToast } from '../../shared/context/ToastContext';
+import { orderStatusColor, orderStatusLabel, readableStatus } from '../../shared/constants/orderStatus';
+import { toDateInputValue } from '../../shared/utils/formatters';
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -13,7 +15,8 @@ export default function OrderDetailPage() {
   const [showShippingModal, setShowShippingModal] = useState(false);
   const [newStatus, setNewStatus] = useState('');
   const [statusNotes, setStatusNotes] = useState('');
-  const [shippingInfo, setShippingInfo] = useState({ courier_name: '', tracking_number: '' });
+  const [deliveryDate, setDeliveryDate] = useState('');
+  const [shippingInfo, setShippingInfo] = useState({ courier_name: '', tracking_number: '', expected_delivery_date: '' });
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -27,7 +30,7 @@ export default function OrderDetailPage() {
       setOrder(response.order);
     } catch (error) {
       console.error('Failed to fetch order:', error);
-      showToast('Failed to load order details', 'error');
+      showToast(error.message || 'Failed to load order details', 'error');
       navigate('/vendor/orders');
     } finally {
       setLoading(false);
@@ -40,7 +43,12 @@ export default function OrderDetailPage() {
 
     try {
       setUpdating(true);
-      await updateOrderStatus(id, newStatus, statusNotes);
+      await updateOrderStatus(
+        id,
+        newStatus,
+        statusNotes,
+        newStatus === 'shipped' && deliveryDate ? deliveryDate : undefined
+      );
       showToast('Order status updated successfully', 'success');
       setShowStatusModal(false);
       setNewStatus('');
@@ -48,7 +56,7 @@ export default function OrderDetailPage() {
       fetchOrder();
     } catch (error) {
       console.error('Failed to update status:', error);
-      showToast('Failed to update order status', 'error');
+      showToast(error.message || 'Failed to update order status', 'error');
     } finally {
       setUpdating(false);
     }
@@ -56,37 +64,42 @@ export default function OrderDetailPage() {
 
   const handleShippingUpdate = async (e) => {
     e.preventDefault();
-    if (!shippingInfo.courier_name || !shippingInfo.tracking_number) {
+    if (!shippingInfo.courier_name.trim() || !shippingInfo.tracking_number.trim()) {
       showToast('Please fill in all shipping details', 'error');
       return;
     }
 
     try {
       setUpdating(true);
-      await updateShippingInfo(id, shippingInfo);
+      await updateShippingInfo(id, {
+        ...shippingInfo,
+        expected_delivery_date: shippingInfo.expected_delivery_date || undefined,
+      });
       showToast('Shipping info updated successfully', 'success');
       setShowShippingModal(false);
-      setShippingInfo({ courier_name: '', tracking_number: '' });
       fetchOrder();
     } catch (error) {
       console.error('Failed to update shipping info:', error);
-      showToast('Failed to update shipping information', 'error');
+      showToast(error.message || 'Failed to update shipping information', 'error');
     } finally {
       setUpdating(false);
     }
   };
 
-  const getStatusBadgeColor = (status) => {
-    const colors = {
-      pending_payment: 'bg-yellow-100 text-yellow-800',
-      paid: 'bg-blue-100 text-blue-800',
-      processing: 'bg-purple-100 text-purple-800',
-      packed: 'bg-indigo-100 text-indigo-800',
-      shipped: 'bg-cyan-100 text-cyan-800',
-      delivered: 'bg-green-100 text-green-800',
-      cancelled: 'bg-red-100 text-red-800'
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+  const openStatusModal = () => {
+    setNewStatus('');
+    setStatusNotes('');
+    setDeliveryDate(toDateInputValue(order.expected_delivery_date));
+    setShowStatusModal(true);
+  };
+
+  const openShippingModal = () => {
+    setShippingInfo({
+      courier_name: order.courier_name || '',
+      tracking_number: order.tracking_number || '',
+      expected_delivery_date: toDateInputValue(order.expected_delivery_date),
+    });
+    setShowShippingModal(true);
   };
 
   const formatCurrency = (amount) => {
@@ -124,13 +137,17 @@ export default function OrderDetailPage() {
     );
   }
 
+  const allowedStatuses = order.allowed_statuses || [];
+  const canChangeStatus = allowedStatuses.length > 0;
+  const canEditShipping = order.status === 'shipped' || allowedStatuses.includes('shipped');
+
   return (
     <>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex justify-between items-start">
-          <div>
-            <div className="flex items-center space-x-3">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <button
                 onClick={() => navigate('/vendor/orders')}
                 className="text-gray-400 hover:text-gray-600"
@@ -139,19 +156,19 @@ export default function OrderDetailPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <h1 className="text-2xl font-bold text-gray-900">Order {order.order_number}</h1>
-              <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full ${getStatusBadgeColor(order.status)}`}>
-                {order.status.replace('_', ' ')}
+              <h1 className="text-lg sm:text-2xl font-bold text-gray-900 break-all min-w-0">Order {order.order_number}</h1>
+              <span className={`inline-flex px-3 py-1 text-sm font-semibold rounded-full ${orderStatusColor(order.status)}`}>
+                {orderStatusLabel(order.status)}
               </span>
             </div>
             <p className="text-sm text-gray-500 mt-1">Placed on {formatDate(order.created_at)}</p>
           </div>
-          <div className="flex space-x-3">
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-shrink-0">
             <button
-              onClick={() => setShowShippingModal(true)}
-              disabled={order.status === 'delivered' || order.status === 'cancelled'}
+              onClick={openShippingModal}
+              disabled={!canEditShipping}
               className={`px-4 py-2 border border-gray-300 rounded-md text-sm font-medium ${
-                order.status === 'delivered' || order.status === 'cancelled'
+                !canEditShipping
                   ? 'text-gray-400 bg-gray-100 cursor-not-allowed'
                   : 'text-gray-700 bg-white hover:bg-gray-50 cursor-pointer'
               }`}
@@ -159,10 +176,10 @@ export default function OrderDetailPage() {
               Update Shipping
             </button>
             <button
-              onClick={() => setShowStatusModal(true)}
-              disabled={order.status === 'delivered' || order.status === 'cancelled'}
+              onClick={openStatusModal}
+              disabled={!canChangeStatus}
               className={`px-4 py-2 rounded-md text-sm font-medium ${
-                order.status === 'delivered' || order.status === 'cancelled'
+                !canChangeStatus
                   ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                   : 'bg-green-600 text-white hover:bg-green-700 cursor-pointer'
               }`}
@@ -174,7 +191,7 @@ export default function OrderDetailPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             {/* Order Items */}
             <div className="bg-white shadow rounded-lg">
               <div className="px-6 py-4 border-b border-gray-200">
@@ -198,9 +215,9 @@ export default function OrderDetailPage() {
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900 truncate">{item.product_name}</p>
+                        <p className="text-sm font-medium text-gray-900 break-words sm:truncate">{item.product_name}</p>
                         <p className="text-sm text-gray-500">Quantity: {item.quantity}</p>
-                        <p className="text-sm text-gray-500">Unit Price: {formatCurrency(item.sale_price)}</p>
+                        <p className="text-sm text-gray-500">Unit Price: {formatCurrency(item.sale_price || item.mrp)}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-semibold text-gray-900">{formatCurrency(item.subtotal)}</p>
@@ -227,6 +244,10 @@ export default function OrderDetailPage() {
                     <span className="text-gray-600">Shipping</span>
                     <span className="text-gray-900">{formatCurrency(order.shipping_charge)}</span>
                   </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Tax (GST 18%)</span>
+                    <span className="text-gray-900">{formatCurrency(order.tax_amount)}</span>
+                  </div>
                   <div className="flex justify-between text-base font-semibold pt-2 border-t border-gray-200">
                     <span className="text-gray-900">Total</span>
                     <span className="text-gray-900">{formatCurrency(order.total_amount)}</span>
@@ -251,22 +272,22 @@ export default function OrderDetailPage() {
                           )}
                           <div className="relative flex space-x-3">
                             <div>
-                              <span className={`h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-white ${getStatusBadgeColor(history.status)}`}>
+                              <span className={`h-8 w-8 rounded-full flex items-center justify-center ring-8 ring-white ${orderStatusColor(history.status)}`}>
                                 <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                                   <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                                 </svg>
                               </span>
                             </div>
-                            <div className="min-w-0 flex-1 pt-1.5 flex justify-between space-x-4">
+                            <div className="min-w-0 flex-1 pt-1.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                               <div>
                                 <p className="text-sm text-gray-900 font-medium">
-                                  {history.status.replace('_', ' ')}
+                                  {orderStatusLabel(history.status)}
                                 </p>
                                 {history.notes && (
                                   <p className="text-sm text-gray-500 mt-1">{history.notes}</p>
                                 )}
                               </div>
-                              <div className="text-right text-sm whitespace-nowrap text-gray-500">
+                              <div className="sm:text-right text-sm sm:whitespace-nowrap text-gray-500">
                                 <p>{formatDate(history.created_at)}</p>
                                 {history.changed_by_name && (
                                   <p className="text-xs mt-1">by {history.changed_by_name}</p>
@@ -295,7 +316,7 @@ export default function OrderDetailPage() {
                 </div>
                 <div>
                   <p className="text-gray-500">Email</p>
-                  <p className="text-gray-900">{order.customer_email}</p>
+                  <p className="text-gray-900 break-all">{order.customer_email}</p>
                 </div>
                 {order.customer_phone && (
                   <div>
@@ -319,7 +340,7 @@ export default function OrderDetailPage() {
             </div>
 
             {/* Shipping Info */}
-            {(order.courier_name || order.tracking_number) && (
+            {(order.courier_name || order.tracking_number || order.expected_delivery_date) && (
               <div className="bg-white shadow rounded-lg p-6">
                 <h3 className="text-lg font-medium text-gray-900 mb-4">Shipping Information</h3>
                 <div className="space-y-3 text-sm">
@@ -335,6 +356,14 @@ export default function OrderDetailPage() {
                       <p className="text-gray-900 font-mono">{order.tracking_number}</p>
                     </div>
                   )}
+                  {order.expected_delivery_date && (
+                    <div>
+                      <p className="text-gray-500">Expected Delivery</p>
+                      <p className="text-gray-900">
+                        {new Date(order.expected_delivery_date).toLocaleDateString('en-IN', { dateStyle: 'long', timeZone: 'Asia/Kolkata' })}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -346,7 +375,7 @@ export default function OrderDetailPage() {
                 <div>
                   <p className="text-gray-500">Status</p>
                   <p className={`font-medium ${order.payment_status === 'completed' ? 'text-green-600' : 'text-yellow-600'}`}>
-                    {order.payment_status}
+                    {readableStatus(order.payment_status)}
                   </p>
                 </div>
               </div>
@@ -445,18 +474,26 @@ export default function OrderDetailPage() {
                   className="w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
                 >
                   <option value="">Select status...</option>
-                  {/* Only show vendor-allowed statuses, excluding current status */}
-                  {order.status !== 'shipped' && order.status !== 'delivered' && (
-                    <option value="shipped">Shipped</option>
-                  )}
-                  {order.status !== 'delivered' && (
-                    <option value="delivered">Delivered</option>
-                  )}
-                  {order.status !== 'cancelled' && (
-                    <option value="cancelled">Cancelled</option>
-                  )}
+                  {/* The backend says which steps are possible from here */}
+                  {allowedStatuses.map((status) => (
+                    <option key={status} value={status}>{orderStatusLabel(status)}</option>
+                  ))}
                 </select>
               </div>
+              {newStatus === 'shipped' && (
+                <div>
+                  <label htmlFor="status-delivery-date" className="block text-sm font-medium text-gray-700 mb-1">
+                    Expected Delivery Date (Optional)
+                  </label>
+                  <input
+                    id="status-delivery-date"
+                    type="date"
+                    value={deliveryDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Notes (Optional)
@@ -519,6 +556,18 @@ export default function OrderDetailPage() {
                   onChange={(e) => setShippingInfo(prev => ({ ...prev, tracking_number: e.target.value }))}
                   required
                   placeholder="Enter tracking number"
+                  className="w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
+                />
+              </div>
+              <div>
+                <label htmlFor="shipping-delivery-date" className="block text-sm font-medium text-gray-700 mb-1">
+                  Expected Delivery Date (Optional)
+                </label>
+                <input
+                  id="shipping-delivery-date"
+                  type="date"
+                  value={shippingInfo.expected_delivery_date}
+                  onChange={(e) => setShippingInfo(prev => ({ ...prev, expected_delivery_date: e.target.value }))}
                   className="w-full rounded-md border-gray-300 shadow-sm focus:border-green-500 focus:ring-green-500"
                 />
               </div>

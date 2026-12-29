@@ -1,4 +1,5 @@
 import axiosInstance from '../api/axios';
+import { setStorageItem, STORAGE_KEYS } from '../utils/storage';
 
 /**
  * Get user profile
@@ -26,6 +27,8 @@ export const updateProfile = async (data) => {
  */
 export const changePassword = async (data) => {
   const response = await axiosInstance.post('/profile/change-password', data);
+  // Older logins stop working after this, so keep the new one for this device
+  if (response.token) setStorageItem(STORAGE_KEYS.AUTH_TOKEN, response.token);
   return response; // Interceptor handles unwrapping
 };
 

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import CustomerLayout from '../layouts/CustomerLayout';
+import PriceRange from '../components/PriceRange';
 import ProductGrid from '../components/ProductGrid';
 import Breadcrumbs from '../../shared/components/Breadcrumbs';
 import Pagination from '../../shared/components/Pagination';
@@ -8,133 +9,136 @@ import { getProducts } from '../../shared/services/productService';
 import { getCategories } from '../../shared/services/categoryService';
 import { useToast } from '../../shared/hooks/useToast';
 
+const PAGE_SIZE = 12;
+const DESKTOP = '(min-width: 1024px)';
+
+const DEFAULT_FILTERS = {
+  category: '',
+  minPrice: '',
+  maxPrice: '',
+  minRating: '',
+  sortBy: 'createdAt',
+  sortOrder: 'desc',
+  inStock: false,
+  featured: false,
+};
+
+/** The page address holds the filters, so links, refresh and the back button all work */
+const readFilters = (params) => ({
+  category: params.get('category') || '',
+  minPrice: params.get('minPrice') || '',
+  maxPrice: params.get('maxPrice') || '',
+  minRating: params.get('minRating') || '',
+  sortBy: params.get('sortBy') || DEFAULT_FILTERS.sortBy,
+  sortOrder: params.get('sortOrder') || DEFAULT_FILTERS.sortOrder,
+  inStock: params.get('inStock') === 'true',
+  featured: params.get('featured') === 'true',
+});
+
 const ProductListPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToast();
+  const { showToast } = useToast();
+
+  const filters = useMemo(() => readFilters(searchParams), [searchParams]);
+  const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState({
-    currentPage: 1,
-    totalPages: 1,
-    totalItems: 0,
-    itemsPerPage: 12,
-  });
+  const [pagination, setPagination] = useState({ currentPage: 1, totalPages: 1, totalItems: 0 });
 
-  // Filters
-  const [filters, setFilters] = useState({
-    category: searchParams.get('category') || '',
-    minPrice: searchParams.get('minPrice') || '',
-    maxPrice: searchParams.get('maxPrice') || '',
-    minRating: searchParams.get('minRating') || '',
-    sortBy: searchParams.get('sortBy') || 'createdAt',
-    sortOrder: searchParams.get('sortOrder') || 'desc',
-    inStock: searchParams.get('inStock') === 'true',
-  });
-
-  // Temporary filters for mobile (only applied on "Save")
-  const [tempFilters, setTempFilters] = useState({ ...filters });
-
+  // Mobile: changes wait here until "Apply Filters"
+  const [tempFilters, setTempFilters] = useState(filters);
   const [showFilters, setShowFilters] = useState(false);
+  const shownFilters = showFilters ? tempFilters : filters;
 
   // Fetch categories
   useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const response = await getCategories({ includeCount: true });
-        setCategories(response.categories || []);
-      } catch (error) {
-        console.error('Error fetching categories:', error);
-      }
-    };
+    getCategories({ includeCount: true })
+      .then((response) => setCategories(response.categories || []))
+      .catch((error) => console.error('Error fetching categories:', error.message));
+  }, []);
 
-    fetchCategories();
+  // The mobile filter window closes when the screen becomes wide
+  useEffect(() => {
+    const media = window.matchMedia(DESKTOP);
+    const closeOnDesktop = () => media.matches && setShowFilters(false);
+    media.addEventListener('change', closeOnDesktop);
+    return () => media.removeEventListener('change', closeOnDesktop);
   }, []);
 
   // Fetch products
   useEffect(() => {
+    let cancelled = false;
+
     const fetchProducts = async () => {
       setLoading(true);
       try {
-        const page = parseInt(searchParams.get('page')) || 1;
-
-        const response = await getProducts({
-          page,
-          limit: pagination.itemsPerPage,
-          ...filters,
-        });
-
+        const response = await getProducts({ page, limit: PAGE_SIZE, ...filters });
+        if (cancelled) return; // a newer filter was chosen meanwhile
         setProducts(response.products || []);
         setPagination({
           currentPage: response.pagination?.currentPage || 1,
           totalPages: response.pagination?.totalPages || 1,
           totalItems: response.pagination?.totalItems || 0,
-          itemsPerPage: pagination.itemsPerPage,
         });
       } catch (error) {
-        toast.showToast(error.message || 'Failed to load products', 'error');
+        if (!cancelled) showToast(error.message || 'Failed to load products', 'error');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchProducts();
-  }, [searchParams, filters]);
+    return () => {
+      cancelled = true;
+    };
+  }, [filters, page, showToast]);
 
-  const handleFilterChange = (key, value) => {
-    const newFilters = { ...filters, [key]: value };
-    setFilters(newFilters);
-
-    // Update URL params
+  /** Save filters in the page address and go back to page 1 */
+  const applyFilters = (newFilters) => {
     const params = new URLSearchParams();
-    Object.keys(newFilters).forEach((k) => {
-      if (newFilters[k]) {
-        params.set(k, newFilters[k]);
-      }
+    Object.entries(newFilters).forEach(([key, value]) => {
+      if (value && value !== DEFAULT_FILTERS[key]) params.set(key, value);
     });
     setSearchParams(params);
   };
 
-  const handleTempFilterChange = (key, value) => {
-    setTempFilters({ ...tempFilters, [key]: value });
+  const handleFilterChange = (changes) => {
+    if (showFilters) {
+      setTempFilters((prev) => ({ ...prev, ...changes }));
+    } else {
+      applyFilters({ ...filters, ...changes });
+    }
+  };
+
+  const openMobileFilters = () => {
+    setTempFilters(filters);
+    setShowFilters(true);
   };
 
   const applyMobileFilters = () => {
-    setFilters(tempFilters);
-    
-    // Update URL params
-    const params = new URLSearchParams();
-    Object.keys(tempFilters).forEach((k) => {
-      if (tempFilters[k]) {
-        params.set(k, tempFilters[k]);
-      }
-    });
-    setSearchParams(params);
+    applyFilters(tempFilters);
     setShowFilters(false);
   };
 
   const clearFilters = () => {
-    const clearedFilters = {
-      category: '',
-      minPrice: '',
-      maxPrice: '',
-      minRating: '',
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-      inStock: false,
-    };
-    setFilters(clearedFilters);
-    setTempFilters(clearedFilters);
+    setTempFilters(DEFAULT_FILTERS);
     setSearchParams({});
   };
 
-  const handlePageChange = (page) => {
+  const handlePageChange = (newPage) => {
     const params = new URLSearchParams(searchParams);
-    params.set('page', page);
+    params.set('page', newPage);
     setSearchParams(params);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const title = filters.featured
+    ? 'Featured Plants'
+    : searchParams.get('sort') === 'new'
+    ? 'New Arrivals'
+    : 'All Products';
 
   const breadcrumbs = [
     { label: 'Products' },
@@ -150,7 +154,7 @@ const ProductListPage = () => {
           {/* Header */}
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">All Products</h1>
+              <h1 className="text-3xl font-bold text-gray-900 mb-2">{title}</h1>
               <p className="text-gray-600">
                 {pagination.totalItems} {pagination.totalItems === 1 ? 'product' : 'products'} found
               </p>
@@ -158,7 +162,7 @@ const ProductListPage = () => {
 
             {/* Mobile Filter Toggle */}
             <button
-              onClick={() => setShowFilters(!showFilters)}
+              onClick={openMobileFilters}
               className="lg:hidden bg-white px-4 py-2 rounded-md shadow-sm border border-gray-300 flex items-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -180,7 +184,7 @@ const ProductListPage = () => {
                 showFilters ? 'fixed inset-0 z-50 bg-white overflow-y-auto' : 'hidden'
               } lg:block lg:static lg:w-64 flex-shrink-0`}
             >
-              <div className="bg-white p-6 rounded-lg shadow-sm lg:sticky lg:top-4">
+              <div className="bg-white p-6 pb-28 lg:pb-6 rounded-lg shadow-sm lg:sticky lg:top-4">
                 {/* Mobile Header */}
                 <div className="lg:hidden flex justify-between items-center mb-6 pb-4 border-b">
                   <h3 className="text-lg font-semibold text-gray-900">Filters</h3>
@@ -216,14 +220,8 @@ const ProductListPage = () => {
                     Category
                   </label>
                   <select
-                    value={showFilters ? tempFilters.category : filters.category}
-                    onChange={(e) => {
-                      if (window.innerWidth < 1024) {
-                        handleTempFilterChange('category', e.target.value);
-                      } else {
-                        handleFilterChange('category', e.target.value);
-                      }
-                    }}
+                    value={shownFilters.category}
+                    onChange={(e) => handleFilterChange({ category: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
                   >
                     <option value="">All Categories</option>
@@ -240,34 +238,12 @@ const ProductListPage = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Price Range
                   </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      placeholder="Min"
-                      value={showFilters ? tempFilters.minPrice : filters.minPrice}
-                      onChange={(e) => {
-                        if (window.innerWidth < 1024) {
-                          handleTempFilterChange('minPrice', e.target.value);
-                        } else {
-                          handleFilterChange('minPrice', e.target.value);
-                        }
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Max"
-                      value={showFilters ? tempFilters.maxPrice : filters.maxPrice}
-                      onChange={(e) => {
-                        if (window.innerWidth < 1024) {
-                          handleTempFilterChange('maxPrice', e.target.value);
-                        } else {
-                          handleFilterChange('maxPrice', e.target.value);
-                        }
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
-                    />
-                  </div>
+                  <PriceRange
+                    minPrice={shownFilters.minPrice}
+                    maxPrice={shownFilters.maxPrice}
+                    onChange={handleFilterChange}
+                    delay={showFilters ? 0 : 600}
+                  />
                 </div>
 
                 {/* Rating Filter */}
@@ -276,14 +252,8 @@ const ProductListPage = () => {
                     Minimum Rating
                   </label>
                   <select
-                    value={showFilters ? tempFilters.minRating : filters.minRating}
-                    onChange={(e) => {
-                      if (window.innerWidth < 1024) {
-                        handleTempFilterChange('minRating', e.target.value);
-                      } else {
-                        handleFilterChange('minRating', e.target.value);
-                      }
-                    }}
+                    value={shownFilters.minRating}
+                    onChange={(e) => handleFilterChange({ minRating: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
                   >
                     <option value="">Any Rating</option>
@@ -299,17 +269,24 @@ const ProductListPage = () => {
                   <label className="flex items-center cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={showFilters ? tempFilters.inStock : filters.inStock}
-                      onChange={(e) => {
-                        if (window.innerWidth < 1024) {
-                          handleTempFilterChange('inStock', e.target.checked);
-                        } else {
-                          handleFilterChange('inStock', e.target.checked);
-                        }
-                      }}
+                      checked={shownFilters.inStock}
+                      onChange={(e) => handleFilterChange({ inStock: e.target.checked })}
                       className="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500"
                     />
                     <span className="ml-2 text-sm text-gray-700">In Stock Only</span>
+                  </label>
+                </div>
+
+                {/* Featured Only */}
+                <div className="mb-6">
+                  <label className="flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={shownFilters.featured}
+                      onChange={(e) => handleFilterChange({ featured: e.target.checked })}
+                      className="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500"
+                    />
+                    <span className="ml-2 text-sm text-gray-700">Featured Only</span>
                   </label>
                 </div>
 
@@ -319,20 +296,10 @@ const ProductListPage = () => {
                     Sort By
                   </label>
                   <select
-                    value={
-                      showFilters
-                        ? `${tempFilters.sortBy}-${tempFilters.sortOrder}`
-                        : `${filters.sortBy}-${filters.sortOrder}`
-                    }
+                    value={`${shownFilters.sortBy}-${shownFilters.sortOrder}`}
                     onChange={(e) => {
                       const [sortBy, sortOrder] = e.target.value.split('-');
-                      if (window.innerWidth < 1024) {
-                        handleTempFilterChange('sortBy', sortBy);
-                        handleTempFilterChange('sortOrder', sortOrder);
-                      } else {
-                        handleFilterChange('sortBy', sortBy);
-                        handleFilterChange('sortOrder', sortOrder);
-                      }
+                      handleFilterChange({ sortBy, sortOrder });
                     }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500"
                   >

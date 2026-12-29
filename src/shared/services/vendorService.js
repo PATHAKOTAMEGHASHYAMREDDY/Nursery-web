@@ -181,8 +181,8 @@ export const getVendorOrder = async (id) => {
   return response;
 };
 
-export const updateOrderStatus = async (id, status, notes) => {
-  const response = await axiosInstance.put(`/vendor/orders/${id}/status`, { status, notes });
+export const updateOrderStatus = async (id, status, notes, expected_delivery_date) => {
+  const response = await axiosInstance.put(`/vendor/orders/${id}/status`, { status, notes, expected_delivery_date });
   return response;
 };
 
@@ -260,13 +260,13 @@ export const getVendorReviewStats = async () => {
   return response;
 };
 
-export const approveReview = async (id, approved) => {
-  const response = await axiosInstance.put(`/vendor/reviews/${id}/approve`, { approved });
+export const approveReview = async (id) => {
+  const response = await axiosInstance.put(`/vendor/reviews/${id}/approve`);
   return response;
 };
 
 export const toggleReviewVisibility = async (id, visible) => {
-  const response = await axiosInstance.put(`/vendor/reviews/${id}/visibility`, { visible });
+  const response = await axiosInstance.put(`/vendor/reviews/${id}/visibility`, { is_visible: visible });
   return response;
 };
 
@@ -304,6 +304,24 @@ export const getCustomers = async (params = {}) => {
   const response = await axiosInstance.get(`/vendor/customers?${queryParams.toString()}`);
   return response;
 };
+
+// ============================================================================
+// CONTACT MESSAGES
+// ============================================================================
+
+export const getMessages = async (params = {}) => {
+  const queryParams = new URLSearchParams();
+  if (params.page) queryParams.append('page', params.page);
+  if (params.limit) queryParams.append('limit', params.limit);
+  if (params.search) queryParams.append('search', params.search);
+  if (params.status) queryParams.append('status', params.status);
+
+  return axiosInstance.get(`/vendor/messages?${queryParams.toString()}`);
+};
+
+export const updateMessage = (id, is_resolved) => axiosInstance.put(`/vendor/messages/${id}`, { is_resolved });
+
+export const deleteMessage = (id) => axiosInstance.delete(`/vendor/messages/${id}`);
 
 // ============================================================================
 // NOTIFICATION MANAGEMENT

@@ -6,6 +6,9 @@ import Button from '../../shared/components/Button';
 import Input from '../../shared/components/Input';
 import { orderService } from '../../shared/services/orderService';
 import { useToast } from '../../shared/context/ToastContext';
+import { orderStatusColor, orderStatusLabel } from '../../shared/constants/orderStatus';
+import { formatDate, formatDateTime, formatPrice } from '../../shared/utils/formatters';
+import { showPlaceholder, PLACEHOLDER_IMAGE } from '../../shared/utils/product';
 
 export default function TrackOrderPage() {
   const [orderNumber, setOrderNumber] = useState('');
@@ -18,65 +21,41 @@ export default function TrackOrderPage() {
   const navigate = useNavigate();
 
   const getOrderTimeline = (order) => {
-    const timeline = [
-      {
-        status: 'pending',
-        label: 'Order Placed',
-        date: order.ordered_at,
-        completed: ['pending', 'confirmed', 'paid', 'shipped', 'delivered'].includes(order.status),
-      },
+    const reached = (...statuses) => statuses.includes(order.status);
+    const delivered = order.status === 'delivered';
+
+    return [
+      { status: 'pending', label: 'Order Placed', date: order.ordered_at || order.created_at, completed: true },
       {
         status: 'confirmed',
         label: 'Order Confirmed',
         date: order.confirmed_at,
-        completed: ['confirmed', 'paid', 'shipped', 'delivered'].includes(order.status),
+        completed: reached('confirmed', 'paid', 'shipped', 'delivered'),
       },
       {
         status: 'paid',
         label: 'Payment Completed',
         date: order.payment_completed_at,
-        completed: ['paid', 'shipped', 'delivered'].includes(order.status),
+        completed: order.payment_status === 'completed',
       },
-      {
-        status: 'shipped',
-        label: 'Shipped',
-        date: order.shipped_at,
-        completed: ['shipped', 'delivered'].includes(order.status),
-      },
+      { status: 'shipped', label: 'Shipped', date: order.shipped_at, completed: reached('shipped', 'delivered') },
       {
         status: 'delivered',
-        label: 'Expected Delivery',
-        date: order.expected_delivery_date || order.shipped_at,
-        completed: order.status === 'delivered',
+        label: delivered ? 'Delivered' : 'Expected Delivery',
+        date: delivered ? order.delivered_at : order.expected_delivery_date,
+        dateOnly: !delivered,
+        completed: delivered,
       },
     ];
-
-    return timeline;
   };
 
-  const getStatusBadge = (status) => {
-    const badges = {
-      pending: { text: 'Order Placed', color: 'bg-blue-100 text-blue-800' },
-      confirmed: { text: 'Order Confirmed', color: 'bg-blue-100 text-blue-800' },
-      paid: { text: 'Payment Completed', color: 'bg-green-100 text-green-800' },
-      shipped: { text: 'Shipped', color: 'bg-purple-100 text-purple-800' },
-      delivered: { text: 'Delivered', color: 'bg-green-100 text-green-800' },
-      cancelled: { text: 'Cancelled', color: 'bg-red-100 text-red-800' },
-    };
-
-    return badges[status] || badges.pending;
-  };
-
-  const formatDate = (dateString) => {
-    if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+  const getHeaderText = (order) => {
+    if (order.status === 'cancelled') return 'Cancelled';
+    if (order.status === 'delivered') {
+      return order.delivered_at ? `Delivered on ${formatDate(order.delivered_at)}` : 'Delivered';
+    }
+    if (order.expected_delivery_date) return `Expected delivery: ${formatDate(order.expected_delivery_date)}`;
+    return order.status === 'shipped' ? 'On the way' : 'Processing your order';
   };
 
   const handleSubmit = async (e) => {
@@ -85,7 +64,7 @@ export default function TrackOrderPage() {
     setLoading(true);
 
     try {
-      const response = await orderService.trackOrder(orderNumber, email);
+      const response = await orderService.trackOrder(orderNumber.trim(), email.trim());
       
       if (response && response.order) {
         setOrderData(response.order);
@@ -107,9 +86,9 @@ export default function TrackOrderPage() {
       
       <main className="flex-1 bg-gray-50">
         {/* Hero Section */}
-        <section className="bg-gradient-to-r from-green-600 to-green-700 text-white py-16">
+        <section className="leaf-band text-white py-16">
           <div className="container mx-auto px-4 text-center">
-            <h1 className="text-4xl md:text-5xl font-bold mb-4">Track Your Order</h1>
+            <h1 className="text-4xl md:text-5xl font-bold mb-4 text-white">Track Your Order</h1>
             <p className="text-xl text-green-100 max-w-2xl mx-auto">
               Enter your order details to track your shipment
             </p>
@@ -125,7 +104,7 @@ export default function TrackOrderPage() {
                 
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <Input
-                    label="Order Number *"
+                    label="Order Number"
                     name="orderNumber"
                     value={orderNumber}
                     onChange={(e) => setOrderNumber(e.target.value)}
@@ -135,7 +114,7 @@ export default function TrackOrderPage() {
                   />
 
                   <Input
-                    label="Email Address *"
+                    label="Email Address"
                     name="email"
                     type="email"
                     value={email}
@@ -172,11 +151,7 @@ export default function TrackOrderPage() {
                     <div>
                       <h2 className="text-2xl font-bold text-gray-900">Order #{orderData.order_number}</h2>
                       <p className="text-gray-600 mt-1">
-                        {orderData.expected_delivery_date 
-                          ? `Expected delivery: ${formatDate(orderData.expected_delivery_date)}`
-                          : orderData.status === 'delivered'
-                          ? 'Delivered'
-                          : 'Processing your order'}
+                        {getHeaderText(orderData)}
                       </p>
                     </div>
                     <button
@@ -193,8 +168,8 @@ export default function TrackOrderPage() {
                   </div>
 
                   {/* Current Status Badge */}
-                  <div className={`inline-block px-4 py-2 rounded-full font-semibold mb-6 ${getStatusBadge(orderData.status).color}`}>
-                    {getStatusBadge(orderData.status).text}
+                  <div className={`inline-block px-4 py-2 rounded-full font-semibold mb-6 ${orderStatusColor(orderData.status)}`}>
+                    {orderStatusLabel(orderData.status)}
                   </div>
 
                   {/* Cancelled Message */}
@@ -207,9 +182,18 @@ export default function TrackOrderPage() {
                     </div>
                   )}
 
-                  {/* Timeline */}
+                  {/* Courier details */}
+                  {orderData.tracking_number && (
+                    <div className="mb-6 p-4 bg-green-50 rounded-lg text-sm text-green-800">
+                      {orderData.courier_name && <p>Courier: {orderData.courier_name}</p>}
+                      <p>Tracking Number: {orderData.tracking_number}</p>
+                    </div>
+                  )}
+
+                  {/* Timeline (a cancelled order has no next steps) */}
+                  {orderData.status !== 'cancelled' && (
                   <div className="space-y-6">
-                    {getOrderTimeline(orderData).map((step, index) => (
+                    {getOrderTimeline(orderData).map((step, index, steps) => (
                       <div key={step.status} className="flex gap-4">
                         {/* Icon */}
                         <div className="flex flex-col items-center">
@@ -226,7 +210,7 @@ export default function TrackOrderPage() {
                               <div className="w-3 h-3 rounded-full bg-current"></div>
                             )}
                           </div>
-                          {index < getOrderTimeline(orderData).length - 1 && (
+                          {index < steps.length - 1 && (
                             <div className={`w-0.5 h-12 ${
                               step.completed ? 'bg-green-600' : 'bg-gray-200'
                             }`}></div>
@@ -240,10 +224,16 @@ export default function TrackOrderPage() {
                           }`}>
                             {step.label}
                           </h3>
+                          {step.date && (step.completed || step.dateOnly) && (
+                            <p className="text-sm text-gray-600">
+                              {step.dateOnly ? formatDate(step.date) : formatDateTime(step.date)}
+                            </p>
+                          )}
                         </div>
                       </div>
                     ))}
                   </div>
+                  )}
                 </div>
 
                 {/* Order Items */}
@@ -252,17 +242,16 @@ export default function TrackOrderPage() {
                   <div className="space-y-4">
                     {orderData.items && orderData.items.map((item) => (
                       <div key={item.id} className="flex gap-4">
-                        {item.product_image && (
-                          <img
-                            src={item.product_image}
-                            alt={item.product_name}
-                            className="w-16 h-16 object-cover rounded"
-                          />
-                        )}
+                        <img
+                          src={item.product_image || PLACEHOLDER_IMAGE}
+                          alt={item.product_name}
+                          onError={showPlaceholder}
+                          className="w-16 h-16 object-cover rounded"
+                        />
                         <div className="flex-1">
                           <h4 className="font-medium text-gray-900">{item.product_name}</h4>
                           <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>
-                          <p className="text-sm font-medium text-gray-900">₹{item.sale_price} × {item.quantity}</p>
+                          <p className="text-sm font-medium text-gray-900">{formatPrice(item.sale_price || item.mrp)} × {item.quantity}</p>
                         </div>
                       </div>
                     ))}
@@ -273,21 +262,25 @@ export default function TrackOrderPage() {
                     <div className="space-y-2">
                       <div className="flex justify-between text-gray-600">
                         <span>Subtotal</span>
-                        <span>₹{orderData.subtotal}</span>
+                        <span>{formatPrice(orderData.subtotal)}</span>
                       </div>
                       {orderData.discount_amount > 0 && (
                         <div className="flex justify-between text-green-600">
                           <span>Discount</span>
-                          <span>-₹{orderData.discount_amount}</span>
+                          <span>-{formatPrice(orderData.discount_amount)}</span>
                         </div>
                       )}
                       <div className="flex justify-between text-gray-600">
                         <span>Shipping</span>
-                        <span>₹{orderData.shipping_charge}</span>
+                        <span>{orderData.shipping_charge > 0 ? formatPrice(orderData.shipping_charge) : 'Free'}</span>
+                      </div>
+                      <div className="flex justify-between text-gray-600">
+                        <span>Tax (GST 18%)</span>
+                        <span>{formatPrice(orderData.tax_amount)}</span>
                       </div>
                       <div className="flex justify-between text-lg font-bold text-gray-900 pt-2 border-t border-gray-200">
                         <span>Total</span>
-                        <span>₹{orderData.total_amount}</span>
+                        <span>{formatPrice(orderData.total_amount)}</span>
                       </div>
                     </div>
                   </div>

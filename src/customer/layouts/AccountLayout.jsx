@@ -84,7 +84,7 @@ const AccountLayout = () => {
             <aside className={`lg:block ${showMobileMenu ? 'block' : 'hidden'}`}>
               <div className="bg-white rounded-lg shadow-sm overflow-hidden">
                 {/* User Info */}
-                <div className="p-4 md:p-6 bg-gradient-to-br from-green-500 via-green-600 to-emerald-700 text-white">
+                <div className="p-4 md:p-6 leaf-band text-white">
                   <div className="flex items-center gap-3">
                     {/* Avatar - Smaller and responsive */}
                     <div className="px-3 py-4 md:w-14 md:h-14 md:p-0 bg-white rounded-full flex items-center justify-center shadow-lg flex-shrink-0">
@@ -93,7 +93,7 @@ const AccountLayout = () => {
                       </span>
                     </div>
                     <div className="flex-1 overflow-hidden">
-                      <h3 className="font-bold text-sm md:text-base break-words">{user?.full_name || 'User'}</h3>
+                      <h3 className="font-bold text-sm md:text-base text-white break-words">{user?.full_name || 'User'}</h3>
                       <p className="text-green-50 text-xs break-all">{user?.email}</p>
                     </div>
                   </div>

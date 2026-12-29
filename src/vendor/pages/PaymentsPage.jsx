@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useToast } from '../../shared/context/ToastContext';
+import { useListLoader, safePagination } from '../../shared/hooks/useListLoader';
 import { vendorService } from '../../shared/services/vendorService';
 import { formatPrice, formatDate } from '../../shared/utils/formatters';
 
@@ -24,30 +25,27 @@ export default function PaymentsPage() {
     pages: 1
   });
 
-  useEffect(() => {
-    fetchPayments();
-  }, [pagination.page, filters]);
-
-  const fetchPayments = async () => {
+  const fetchPayments = async (isCurrent = () => true) => {
     setLoading(true);
     try {
-      // Note: This endpoint needs to be created in the backend
       const response = await vendorService.getPayments({
         page: pagination.page,
         limit: pagination.limit,
         ...filters,
         status: filters.status === 'all' ? undefined : filters.status
       });
+      if (!isCurrent()) return;
       
       setPayments(response.payments || []);
       setStats(response.stats || stats);
-      setPagination(prev => ({ ...prev, ...response.pagination }));
+      setPagination(safePagination(response.pagination));
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Failed to load payments:', error);
-      // For now, show empty state
       setPayments([]);
+      showToast(error.message || 'Failed to load payments', 'error');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
@@ -65,6 +63,8 @@ export default function PaymentsPage() {
     };
     return statusClasses[status] || 'bg-gray-100 text-gray-800';
   };
+
+  useListLoader(fetchPayments, [pagination.page, filters]);
 
   return (
     <div className="p-6">
@@ -169,7 +169,10 @@ export default function PaymentsPage() {
           </select>
 
           <button
-            onClick={() => setFilters({ status: 'all', dateRange: 'all' })}
+            onClick={() => {
+              setFilters({ status: 'all', dateRange: 'all' });
+              setPagination(prev => ({ ...prev, page: 1 }));
+            }}
             className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
             Clear Filters

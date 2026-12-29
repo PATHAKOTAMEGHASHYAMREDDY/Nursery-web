@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
 import { authService } from '../../../shared/services/authService';
@@ -24,6 +24,7 @@ export default function OTPRegisterPage() {
   const { login } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (resendTimer > 0) {
@@ -142,7 +143,9 @@ export default function OTPRegisterPage() {
       await login(response.user, response.token);
       
       showToast('Registration successful! Welcome to Green Nursery', 'success');
-      navigate('/');
+      // Go back to the page that asked for login (for example checkout)
+      const from = location.state?.from;
+      navigate(from ? `${from.pathname}${from.search || ''}` : '/', { replace: true });
     } catch (err) {
       const errorMsg = err.message || 'Registration failed';
       showToast(errorMsg, 'error');
@@ -162,14 +165,14 @@ export default function OTPRegisterPage() {
       setOtp('');
       showToast('New OTP sent to your email', 'success');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to resend OTP', 'error');
+      showToast(err.message || 'Failed to resend OTP', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center leaf-page py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full">
         {/* Header */}
         <div className="text-center mb-8">
@@ -190,7 +193,7 @@ export default function OTPRegisterPage() {
         </div>
 
         {/* Form */}
-        <div className="bg-white rounded-lg border border-gray-200 p-8">
+        <div className="bg-white rounded-2xl border border-border-light shadow-lg p-6 sm:p-8">
           {step === 'email' ? (
             <form onSubmit={handleRequestOTP} className="space-y-5">
               <Input

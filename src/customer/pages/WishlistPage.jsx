@@ -2,13 +2,15 @@ import { Link } from 'react-router-dom';
 import CustomerLayout from '../layouts/CustomerLayout';
 import Breadcrumbs from '../../shared/components/Breadcrumbs';
 import Button from '../../shared/components/Button';
+import Loader from '../../shared/components/Loader';
 import PriceDisplay from '../../shared/components/PriceDisplay';
 import { useWishlist } from '../../shared/hooks/useWishlist';
 import { useCart } from '../../shared/hooks/useCart';
 import { useToast } from '../../shared/hooks/useToast';
+import { getOriginalPrice, getPrice, showPlaceholder, PLACEHOLDER_IMAGE } from '../../shared/utils/product';
 
 const WishlistPage = () => {
-  const { wishlistItems, wishlistCount, removeFromWishlist } = useWishlist();
+  const { wishlistItems, wishlistCount, removeFromWishlist, loading } = useWishlist();
   const { addToCart, isInCart } = useCart();
   const toast = useToast();
 
@@ -30,6 +32,16 @@ const WishlistPage = () => {
     // removeFromWishlist already shows a toast internally
     removeFromWishlist(item.id);
   };
+
+  if (loading) {
+    return (
+      <CustomerLayout>
+        <div className="flex justify-center items-center min-h-96">
+          <Loader text="Loading wishlist..." />
+        </div>
+      </CustomerLayout>
+    );
+  }
 
   // Empty wishlist state
   if (wishlistCount === 0) {
@@ -115,13 +127,10 @@ const WishlistPage = () => {
                 <Link to={`/products/${item.slug}`} className="block">
                   <div className="relative aspect-square bg-gray-100">
                     <img
-                      src={item.image_url || 'https://via.placeholder.com/300x300/22c55e/ffffff?text=Plant'}
+                      src={item.image_url || PLACEHOLDER_IMAGE}
                       alt={item.name}
                       className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.onerror = null;
-                        e.target.src = 'https://via.placeholder.com/300x300/22c55e/ffffff?text=Plant';
-                      }}
+                      onError={showPlaceholder}
                     />
                     
                     {/* Remove Button */}
@@ -160,10 +169,8 @@ const WishlistPage = () => {
 
                   <div className="mb-3">
                     <PriceDisplay
-                      price={item.sale_price || item.price}
-                      originalPrice={
-                        item.mrp && item.mrp > (item.sale_price || item.price) ? item.mrp : null
-                      }
+                      price={getPrice(item)}
+                      originalPrice={getOriginalPrice(item)}
                       size="md"
                       showDiscount={true}
                     />

@@ -4,7 +4,9 @@ import { useAuth } from '../../../shared/context/AuthContext';
 import { useToast } from '../../../shared/context/ToastContext';
 import { profileService } from '../../../shared/services/profileService';
 import { orderService } from '../../../shared/services/orderService';
-import { formatPrice } from '../../../shared/utils/formatters';
+import { formatDate, formatPrice } from '../../../shared/utils/formatters';
+import { pluralize } from '../../../shared/utils/product';
+import { orderStatusColor, orderStatusLabel } from '../../../shared/constants/orderStatus';
 
 const AccountDashboard = () => {
   const { user } = useAuth();
@@ -43,7 +45,6 @@ const AccountDashboard = () => {
       setRecentOrders(ordersResponse?.orders || []);
     } catch (error) {
       console.error('Dashboard data error:', error);
-      console.error('Error response:', error.response);
       // Set default values on error
       setStats({
         totalOrders: 0,
@@ -52,21 +53,10 @@ const AccountDashboard = () => {
         totalSpent: 0,
       });
       setRecentOrders([]);
-      showToast(error.response?.data?.message || 'Failed to load dashboard data', 'error');
+      showToast(error.message || 'Failed to load dashboard data', 'error');
     } finally {
       setLoading(false);
     }
-  };
-
-  const getStatusColor = (status) => {
-    const colors = {
-      pending: 'bg-yellow-100 text-yellow-800',
-      processing: 'bg-blue-100 text-blue-800',
-      shipped: 'bg-purple-100 text-purple-800',
-      delivered: 'bg-green-100 text-green-800',
-      cancelled: 'bg-red-100 text-red-800',
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
   if (loading) {
@@ -89,7 +79,7 @@ const AccountDashboard = () => {
       {/* Welcome Message */}
       <div className="bg-white rounded-lg border border-gray-200 p-6">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">
-          Welcome back, {user?.full_name || 'User'}!
+          Welcome back, {user?.full_name || user?.fullName || 'User'}!
         </h1>
         <p className="text-gray-600">
           Manage your account, track orders, and update your preferences.
@@ -237,16 +227,16 @@ const AccountDashboard = () => {
                       Order #{order.order_number}
                     </p>
                     <p className="text-sm text-gray-600">
-                      {new Date(order.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {formatDate(order.created_at)}
                     </p>
                   </div>
-                  <span className={`px-3 py-1 text-xs font-semibold rounded-full ${getStatusColor(order.status)}`}>
-                    {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                  <span className={`px-3 py-1 text-xs font-semibold rounded-full ${orderStatusColor(order.status)}`}>
+                    {orderStatusLabel(order.status)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <p className="text-sm text-gray-600">
-                    {order.items_count || order.item_count || 0} {(order.items_count || order.item_count) === 1 ? 'item' : 'items'}
+                    {pluralize(order.items_count, 'item')}
                   </p>
                   <p className="font-semibold text-gray-900">
                     {formatPrice(parseFloat(order.total_amount) || 0)}

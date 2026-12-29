@@ -1,16 +1,19 @@
 import { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import CustomerLayout from '../layouts/CustomerLayout';
+import PriceRange from '../components/PriceRange';
 import ProductGrid from '../components/ProductGrid';
 import Breadcrumbs from '../../shared/components/Breadcrumbs';
 import Pagination from '../../shared/components/Pagination';
 import { getCategoryBySlug, getCategoryProducts } from '../../shared/services/categoryService';
 import { useToast } from '../../shared/hooks/useToast';
 
+const PAGE_SIZE = 12;
+
 const CategoryPage = () => {
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToast();
+  const { showToast } = useToast();
 
   const [category, setCategory] = useState(null);
   const [products, setProducts] = useState([]);
@@ -19,52 +22,58 @@ const CategoryPage = () => {
     currentPage: 1,
     totalPages: 1,
     totalItems: 0,
-    itemsPerPage: 12,
   });
 
-  const [sortBy, setSortBy] = useState(searchParams.get('sortBy') || 'createdAt');
-  const [sortOrder, setSortOrder] = useState(searchParams.get('sortOrder') || 'desc');
+  const sortBy = searchParams.get('sortBy') || 'createdAt';
+  const sortOrder = searchParams.get('sortOrder') || 'desc';
+  const minPrice = searchParams.get('minPrice') || '';
+  const maxPrice = searchParams.get('maxPrice') || '';
+  const page = Math.max(1, parseInt(searchParams.get('page'), 10) || 1);
 
   // Fetch category and products
   useEffect(() => {
+    let cancelled = false;
+
     const fetchData = async () => {
       setLoading(true);
       try {
         // Fetch category info
         const categoryResponse = await getCategoryBySlug(slug);
+        if (cancelled) return;
         setCategory(categoryResponse.category);
 
         // Fetch products
-        const page = parseInt(searchParams.get('page')) || 1;
         const productsResponse = await getCategoryProducts(slug, {
           page,
-          limit: pagination.itemsPerPage,
+          limit: PAGE_SIZE,
           sortBy,
           sortOrder,
+          minPrice,
+          maxPrice,
         });
+        if (cancelled) return;
 
         setProducts(productsResponse.products || []);
         setPagination({
           currentPage: productsResponse.pagination?.currentPage || 1,
           totalPages: productsResponse.pagination?.totalPages || 1,
           totalItems: productsResponse.pagination?.totalItems || 0,
-          itemsPerPage: pagination.itemsPerPage,
         });
       } catch (error) {
-        toast.showToast(error.message || 'Failed to load category', 'error');
+        if (!cancelled) showToast(error.message || 'Failed to load category', 'error');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchData();
-  }, [slug, searchParams, sortBy, sortOrder]);
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, page, sortBy, sortOrder, minPrice, maxPrice, showToast]);
 
   const handleSortChange = (e) => {
     const [newSortBy, newSortOrder] = e.target.value.split('-');
-    setSortBy(newSortBy);
-    setSortOrder(newSortOrder);
-
     const params = new URLSearchParams(searchParams);
     params.set('sortBy', newSortBy);
     params.set('sortOrder', newSortOrder);
@@ -72,9 +81,19 @@ const CategoryPage = () => {
     setSearchParams(params);
   };
 
-  const handlePageChange = (page) => {
+  const handlePriceChange = (prices) => {
     const params = new URLSearchParams(searchParams);
-    params.set('page', page);
+    Object.entries(prices).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    });
+    params.delete('page');
+    setSearchParams(params);
+  };
+
+  const handlePageChange = (newPage) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('page', newPage);
     setSearchParams(params);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -117,7 +136,7 @@ const CategoryPage = () => {
           )}
 
           {/* Products Section */}
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
             <div>
               <p className="text-gray-600">
                 {pagination.totalItems}{' '}
@@ -125,8 +144,12 @@ const CategoryPage = () => {
               </p>
             </div>
 
-            {/* Sort Dropdown */}
-            <div className="flex items-center gap-3">
+            {/* Price filter and sort */}
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-gray-600">Price:</span>
+              <div className="w-48">
+                <PriceRange minPrice={minPrice} maxPrice={maxPrice} onChange={handlePriceChange} />
+              </div>
               <label className="text-sm text-gray-600">Sort by:</label>
               <select
                 value={`${sortBy}-${sortOrder}`}

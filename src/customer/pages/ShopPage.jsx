@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { getCategories } from '../../shared/services/categoryService';
+import { pluralize } from '../../shared/utils/product';
 
 export default function ShopPage() {
   const [categories, setCategories] = useState([]);
@@ -55,9 +56,9 @@ export default function ShopPage() {
       
       <main className="flex-1 bg-cream-100">
         {/* Hero Section */}
-        <section className="bg-gradient-to-r from-primary-500 to-primary-600 text-white py-12 sm:py-16">
+        <section className="leaf-band text-white pt-12 pb-16 sm:pt-16 sm:pb-20">
           <div className="container mx-auto px-4">
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4">Shop All Plants</h1>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4 text-white">Shop All Plants</h1>
             <p className="text-lg sm:text-xl text-cream-100 max-w-2xl">
               Discover our wide selection of plants for every space and style
             </p>
@@ -65,11 +66,11 @@ export default function ShopPage() {
         </section>
 
         {/* Quick Actions */}
-        <section className="container mx-auto px-4 -mt-6 sm:-mt-8">
+        <section className="container mx-auto px-4 relative -mt-8 sm:-mt-10">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
             <Link
               to="/products"
-              className="bg-white rounded-lg shadow-md p-5 sm:p-6 hover:shadow-lg transition-shadow"
+              className="bg-white rounded-2xl shadow-md p-5 sm:p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
             >
               <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">🌱</div>
               <h3 className="text-lg sm:text-xl font-semibold text-text mb-1 sm:mb-2">All Products</h3>
@@ -81,7 +82,7 @@ export default function ShopPage() {
 
             <Link
               to="/products?featured=true"
-              className="bg-white rounded-lg shadow-md p-5 sm:p-6 hover:shadow-lg transition-shadow"
+              className="bg-white rounded-2xl shadow-md p-5 sm:p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
             >
               <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">⭐</div>
               <h3 className="text-lg sm:text-xl font-semibold text-text mb-1 sm:mb-2">Featured Plants</h3>
@@ -93,7 +94,7 @@ export default function ShopPage() {
 
             <Link
               to="/products?sort=new"
-              className="bg-white rounded-lg shadow-md p-5 sm:p-6 hover:shadow-lg transition-shadow sm:col-span-2 md:col-span-1"
+              className="bg-white rounded-2xl shadow-md p-5 sm:p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 sm:col-span-2 md:col-span-1"
             >
               <div className="text-3xl sm:text-4xl mb-2 sm:mb-3">🆕</div>
               <h3 className="text-lg sm:text-xl font-semibold text-text mb-1 sm:mb-2">New Arrivals</h3>
@@ -125,12 +126,12 @@ export default function ShopPage() {
                 <Link
                   key={category.id}
                   to={`/category/${category.slug}`}
-                  className="bg-white rounded-lg border-2 border-border p-4 sm:p-6 hover:border-primary-500 hover:shadow-md transition-all text-center"
+                  className="bg-white rounded-2xl border border-border-light shadow-sm p-4 sm:p-6 hover:border-primary-400 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 text-center"
                 >
                   <div className="text-4xl sm:text-5xl mb-2 sm:mb-3">{getCategoryIcon(category.name)}</div>
                   <h3 className="font-semibold text-text text-sm sm:text-base mb-1">{category.name}</h3>
                   <p className="text-xs sm:text-sm text-text-muted">
-                    {category.product_count || 0} {category.product_count === 1 ? 'product' : 'products'}
+                    {pluralize(category.product_count, 'product')}
                   </p>
                 </Link>
               ))}
@@ -149,28 +150,28 @@ export default function ShopPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
               <Link
                 to="/products?maxPrice=500"
-                className="border-2 border-border rounded-lg p-3 sm:p-4 hover:border-primary-500 transition-colors"
+                className="bg-primary-50 border border-primary-100 rounded-xl p-4 sm:p-5 hover:border-primary-500 hover:shadow-md transition-all"
               >
                 <p className="font-semibold text-text text-sm sm:text-base">Under ₹500</p>
                 <p className="text-xs sm:text-sm text-text-muted">Budget friendly</p>
               </Link>
               <Link
                 to="/products?minPrice=500&maxPrice=1000"
-                className="border-2 border-border rounded-lg p-3 sm:p-4 hover:border-primary-500 transition-colors"
+                className="bg-primary-50 border border-primary-100 rounded-xl p-4 sm:p-5 hover:border-primary-500 hover:shadow-md transition-all"
               >
                 <p className="font-semibold text-text text-sm sm:text-base">₹500 - ₹1000</p>
                 <p className="text-xs sm:text-sm text-text-muted">Popular range</p>
               </Link>
               <Link
                 to="/products?minPrice=1000&maxPrice=2000"
-                className="border-2 border-border rounded-lg p-3 sm:p-4 hover:border-primary-500 transition-colors"
+                className="bg-primary-50 border border-primary-100 rounded-xl p-4 sm:p-5 hover:border-primary-500 hover:shadow-md transition-all"
               >
                 <p className="font-semibold text-text text-sm sm:text-base">₹1000 - ₹2000</p>
                 <p className="text-xs sm:text-sm text-text-muted">Premium selection</p>
               </Link>
               <Link
                 to="/products?minPrice=2000"
-                className="border-2 border-border rounded-lg p-3 sm:p-4 hover:border-primary-500 transition-colors"
+                className="bg-primary-50 border border-primary-100 rounded-xl p-4 sm:p-5 hover:border-primary-500 hover:shadow-md transition-all"
               >
                 <p className="font-semibold text-text text-sm sm:text-base">Above ₹2000</p>
                 <p className="text-xs sm:text-sm text-text-muted">Luxury plants</p>
@@ -181,14 +182,14 @@ export default function ShopPage() {
 
         {/* CTA Section */}
         <section className="container mx-auto px-4 py-12 sm:py-16">
-          <div className="bg-gradient-to-r from-primary-500 to-primary-600 rounded-xl sm:rounded-2xl p-6 sm:p-8 md:p-12 text-white text-center">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4">Can't Find What You're Looking For?</h2>
+          <div className="leaf-band shadow-lg rounded-xl sm:rounded-2xl p-6 sm:p-8 md:p-12 text-white text-center">
+            <h2 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4 text-white">Can't Find What You're Looking For?</h2>
             <p className="text-base sm:text-lg md:text-xl text-cream-100 mb-5 sm:mb-6 max-w-2xl mx-auto">
               Contact us and we'll help you find the perfect plant for your space
             </p>
             <Link
               to="/contact"
-              className="inline-block bg-white text-primary-500 px-6 sm:px-8 py-2.5 sm:py-3 rounded-lg font-semibold text-sm sm:text-base hover:bg-cream-50 transition-colors"
+              className="inline-block bg-white text-primary-500 px-6 sm:px-8 py-2.5 sm:py-3 rounded-full font-semibold text-sm sm:text-base hover:bg-cream-50 transition-colors"
             >
               Contact Us
             </Link>

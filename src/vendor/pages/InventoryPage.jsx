@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useToast } from '../../shared/context/ToastContext';
+import { useListLoader, safePagination } from '../../shared/hooks/useListLoader';
 import { vendorService } from '../../shared/services/vendorService';
 import Button from '../../shared/components/Button';
 import Input from '../../shared/components/Input';
@@ -29,11 +30,7 @@ export default function InventoryPage() {
     reason: ''
   });
 
-  useEffect(() => {
-    fetchInventory();
-  }, [pagination.page, filters]);
-
-  const fetchInventory = async () => {
+  const fetchInventory = async (isCurrent = () => true) => {
     setLoading(true);
     try {
       const params = {
@@ -43,13 +40,15 @@ export default function InventoryPage() {
       };
 
       const response = await vendorService.getInventory(params);
+      if (!isCurrent()) return;
       setInventory(response.inventory || []);
       setStats(response.stats || {});
-      setPagination(prev => ({ ...prev, ...response.pagination }));
+      setPagination(safePagination(response.pagination));
     } catch (error) {
-      showToast('Failed to load inventory', 'error');
+      if (!isCurrent()) return;
+      showToast(error.message || 'Failed to load inventory', 'error');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
@@ -83,9 +82,11 @@ export default function InventoryPage() {
       setIsModalOpen(false);
       fetchInventory();
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to update stock', 'error');
+      showToast(error.message || 'Failed to update stock', 'error');
     }
   };
+
+  useListLoader(fetchInventory, [pagination.page, filters], filters.search ? 300 : 0);
 
   return (
     <div className="p-6">
@@ -122,7 +123,7 @@ export default function InventoryPage() {
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="flex-1">
             <Input
-              placeholder="Search by product name or SKU..."
+              placeholder="Search by product name..."
               value={filters.search}
               onChange={(e) => handleFilterChange('search', e.target.value)}
             />
@@ -165,9 +166,6 @@ export default function InventoryPage() {
                       Product
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      SKU
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Price
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -201,9 +199,6 @@ export default function InventoryPage() {
                             <p className="text-sm text-gray-500">{product.category_name}</p>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-900">
-                        {product.sku || '-'}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-900">
                         {formatPrice(product.price)}

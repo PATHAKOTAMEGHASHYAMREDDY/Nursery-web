@@ -15,39 +15,26 @@ const QuantitySelector = ({
     setQuantity(value);
   }, [value]);
 
-  const actualMax = Math.min(max, stock);
+  const actualMax = Math.max(min, Math.min(max, stock));
 
-  const handleDecrement = () => {
-    if (quantity > min) {
-      const newValue = quantity - 1;
-      setQuantity(newValue);
-      onChange?.(newValue);
-    }
+  const change = (newValue) => {
+    const clamped = Math.max(min, Math.min(actualMax, newValue));
+    setQuantity(clamped);
+    if (clamped !== quantity) onChange?.(clamped);
   };
 
-  const handleIncrement = () => {
-    if (quantity < actualMax) {
-      const newValue = quantity + 1;
-      setQuantity(newValue);
-      onChange?.(newValue);
-    }
-  };
+  const handleDecrement = () => change(Number(quantity || min) - 1);
+  const handleIncrement = () => change(Number(quantity || min) + 1);
 
   const handleChange = (e) => {
-    const newValue = parseInt(e.target.value) || min;
-    const clampedValue = Math.max(min, Math.min(actualMax, newValue));
-    setQuantity(clampedValue);
-    onChange?.(clampedValue);
+    const newValue = parseInt(e.target.value, 10);
+    // An empty box is allowed while typing a new number
+    if (Number.isNaN(newValue)) setQuantity('');
+    else change(newValue);
   };
 
   const handleBlur = () => {
-    if (quantity < min) {
-      setQuantity(min);
-      onChange?.(min);
-    } else if (quantity > actualMax) {
-      setQuantity(actualMax);
-      onChange?.(actualMax);
-    }
+    if (quantity === '') setQuantity(value);
   };
 
   const sizes = {
@@ -83,7 +70,7 @@ const QuantitySelector = ({
         onBlur={handleBlur}
         min={min}
         max={actualMax}
-        className={`${sizes[size]} w-16 text-center text-base border-t border-b border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white`}
+        className={`${sizes[size]} w-16 px-1 rounded-none text-center text-base border-x-0 border-y border-border focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white`}
         aria-label="Quantity"
       />
 

@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { vendorService } from '../../shared/services/vendorService';
 import { useToast } from '../../shared/context/ToastContext';
+import { orderStatusColor, orderStatusLabel } from '../../shared/constants/orderStatus';
+import RevenueChart from '../../vendor/components/RevenueChart';
 
 export default function DashboardPage() {
   const [stats, setStats] = useState(null);
@@ -17,7 +19,6 @@ export default function DashboardPage() {
     try {
       setLoading(true);
       const response = await vendorService.getDashboardStats(period);
-      console.log('Dashboard stats response:', response);
       // Response structure: { success: true, stats: {...} }
       if (response && response.stats) {
         setStats(response.stats);
@@ -33,7 +34,7 @@ export default function DashboardPage() {
       }
     } catch (error) {
       console.error('Failed to fetch dashboard stats:', error);
-      showToast('Failed to load dashboard statistics', 'error');
+      showToast(error.message || 'Failed to load dashboard statistics', 'error');
       // Set empty stats on error
       setStats({
         orders: {},
@@ -45,19 +46,6 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const getStatusBadgeColor = (status) => {
-    const colors = {
-      pending_payment: 'bg-yellow-100 text-yellow-800',
-      paid: 'bg-blue-100 text-blue-800',
-      processing: 'bg-purple-100 text-purple-800',
-      packed: 'bg-indigo-100 text-indigo-800',
-      shipped: 'bg-cyan-100 text-cyan-800',
-      delivered: 'bg-green-100 text-green-800',
-      cancelled: 'bg-red-100 text-red-800'
-    };
-    return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
   const formatCurrency = (amount) => {
@@ -247,7 +235,7 @@ export default function DashboardPage() {
               <div className="flex justify-between">
                 <span className="text-sm text-gray-600">Total</span>
                 <span className="text-sm font-semibold text-gray-900">
-                  {formatCurrency(stats?.orders?.total_revenue || 0)}
+                  {formatCurrency(stats?.orders?.gross_revenue || 0)}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -268,7 +256,7 @@ export default function DashboardPage() {
                 <div className="flex justify-between">
                   <span className="text-sm text-gray-600">Pending Refund</span>
                   <span className="text-sm font-semibold text-orange-600">
-                    {formatCurrency(stats.orders.pending_refunds)}
+                    -{formatCurrency(stats.orders.pending_refunds)}
                   </span>
                 </div>
               )}
@@ -276,12 +264,19 @@ export default function DashboardPage() {
                 <div className="flex justify-between pt-2 border-t border-gray-200">
                   <span className="text-sm text-gray-700 font-medium">Net Revenue</span>
                   <span className="text-sm font-bold text-green-700">
-                    {formatCurrency((stats?.orders?.total_revenue || 0) - (stats?.orders?.total_refunded || 0))}
+                    {formatCurrency(stats?.orders?.total_revenue || 0)}
                   </span>
                 </div>
               )}
             </div>
           </div>
+        </div>
+
+        {/* Revenue per day */}
+        <div className="bg-white rounded-lg shadow p-6">
+          <h3 className="text-lg font-medium text-gray-900">Revenue per day</h3>
+          <p className="text-sm text-gray-500 mb-6">Paid orders, without cancelled ones</p>
+          <RevenueChart data={stats?.revenue_chart || []} period={period} />
         </div>
 
         {/* Recent Orders & Top Products */}
@@ -309,8 +304,8 @@ export default function DashboardPage() {
                       </div>
                       <div className="text-right">
                         <p className="font-semibold text-gray-900">{formatCurrency(order.total_amount)}</p>
-                        <span className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${getStatusBadgeColor(order.status)}`}>
-                          {order.status.replace('_', ' ')}
+                        <span className={`inline-block px-2 py-1 text-xs font-medium rounded-full ${orderStatusColor(order.status)}`}>
+                          {orderStatusLabel(order.status)}
                         </span>
                       </div>
                     </div>

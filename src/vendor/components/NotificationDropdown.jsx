@@ -83,6 +83,8 @@ const NotificationDropdown = () => {
         return `/vendor/reviews`;
       case 'new_customer':
         return `/vendor/customers`;
+      case 'contact_message':
+        return `/vendor/messages`;
       default:
         return '#';
     }

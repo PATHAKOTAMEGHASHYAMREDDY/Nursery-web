@@ -7,10 +7,12 @@ export const APP_CONFIG = {
   razorpayKeyId: import.meta.env.VITE_RAZORPAY_KEY_ID,
 };
 
-// Log API URL in development
-if (import.meta.env.DEV) {
-  console.log('🔗 API Base URL:', APP_CONFIG.apiBaseUrl);
-}
+/** Footer icons. An icon is shown only when its address is set. */
+export const SOCIAL_LINKS = {
+  facebook: import.meta.env.VITE_FACEBOOK_URL,
+  twitter: import.meta.env.VITE_TWITTER_URL,
+  instagram: import.meta.env.VITE_INSTAGRAM_URL,
+};
 
 export const CURRENCY = {
   code: 'INR',

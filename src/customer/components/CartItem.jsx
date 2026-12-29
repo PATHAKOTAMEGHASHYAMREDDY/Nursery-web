@@ -1,38 +1,50 @@
 import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import QuantitySelector from './QuantitySelector';
 import PriceDisplay from '../../shared/components/PriceDisplay';
 import { useCart } from '../../shared/hooks/useCart';
-import { useToast } from '../../shared/hooks/useToast';
 import ConfirmModal from '../../shared/components/ConfirmModal';
 import { useConfirm } from '../../shared/hooks/useConfirm';
+import { formatCurrency } from '../../shared/utils/formatters';
+import { getOriginalPrice, getPrice, showPlaceholder, PLACEHOLDER_IMAGE } from '../../shared/utils/product';
 
 const CartItem = ({ item }) => {
   const { updateQuantity, removeFromCart } = useCart();
-  const toast = useToast();
   const [updating, setUpdating] = useState(false);
   const [removing, setRemoving] = useState(false);
   const { confirmState, confirm } = useConfirm();
 
-  // Debug: Log item data to see what's available
-  console.log('🛒 CartItem data:', {
-    id: item.id,
-    name: item.name,
-    image_url: item.image_url,
-    has_product: !!item.product,
-    product_image_url: item.product?.image_url
+  // Wait until the customer stops clicking, then save the last quantity once
+  const pendingQuantity = useRef(null);
+  const timer = useRef(null);
+  const [selectorKey, setSelectorKey] = useState(0);
+
+  const saveQuantity = async () => {
+    clearTimeout(timer.current);
+    const quantity = pendingQuantity.current;
+    pendingQuantity.current = null;
+    if (quantity === null || quantity === item.quantity) return;
+
+    setUpdating(true);
+    const saved = await updateQuantity(item.id, quantity);
+    setUpdating(false);
+    // Not saved (for example not enough stock): show the real quantity again
+    if (!saved) setSelectorKey((key) => key + 1);
+  };
+
+  const saveLatest = useRef(saveQuantity);
+  useEffect(() => {
+    saveLatest.current = saveQuantity;
   });
 
-  const handleQuantityChange = async (newQuantity) => {
-    setUpdating(true);
-    try {
-      await updateQuantity(item.id, newQuantity);
-    } catch (error) {
-      toast.showToast(error.message || 'Failed to update quantity', 'error');
-    } finally {
-      setUpdating(false);
-    }
+  // Leaving the page must not lose the last change
+  useEffect(() => () => saveLatest.current(), []);
+
+  const handleQuantityChange = (newQuantity) => {
+    pendingQuantity.current = newQuantity;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => saveLatest.current(), 500);
   };
 
   const handleRemove = async () => {
@@ -45,16 +57,13 @@ const CartItem = ({ item }) => {
     if (!confirmed) return;
 
     setRemoving(true);
-    try {
-      // removeFromCart already shows a toast internally
-      await removeFromCart(item.id);
-    } catch (error) {
-      toast.showToast(error.message || 'Failed to remove item', 'error');
-      setRemoving(false);
-    }
+    pendingQuantity.current = null;
+    // removeFromCart shows its own message
+    const removed = await removeFromCart(item.id);
+    if (!removed) setRemoving(false);
   };
 
-  const subtotal = (item.sale_price || item.price) * item.quantity;
+  const subtotal = getPrice(item) * item.quantity;
   const stockQuantity = item.stock_quantity || item.product?.stock_quantity || 0;
   const isOutOfStock = stockQuantity === 0;
 
@@ -64,24 +73,21 @@ const CartItem = ({ item }) => {
       <ConfirmModal {...confirmState} />
       
       <div
-        className={`bg-white rounded-lg shadow-sm p-6 ${
+        className={`bg-white rounded-2xl shadow-sm p-4 sm:p-6 ${
           removing ? 'opacity-50' : ''
         } transition-opacity`}
       >
-      <div className="flex gap-6">
+      <div className="flex gap-4 sm:gap-6">
         {/* Product Image */}
         <Link
           to={`/products/${item.slug || item.product?.slug}`}
           className="flex-shrink-0 w-24 h-24 sm:w-32 sm:h-32"
         >
           <img
-            src={item.image_url || item.product?.image_url || 'https://via.placeholder.com/150/10b981/ffffff?text=Plant'}
+            src={item.image_url || item.product?.image_url || PLACEHOLDER_IMAGE}
             alt={item.name || item.product?.name}
-            className="w-full h-full object-cover rounded-md bg-cream-200"
-            onError={(e) => {
-              e.target.onerror = null;
-              e.target.src = 'https://via.placeholder.com/150/10b981/ffffff?text=Plant';
-            }}
+            className="w-full h-full object-cover rounded-xl bg-cream-200"
+            onError={showPlaceholder}
           />
         </Link>
 
@@ -142,8 +148,9 @@ const CartItem = ({ item }) => {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-4">
             {/* Quantity Selector */}
             <div className="flex items-center gap-4">
-              <span className="text-sm text-text-muted">Quantity:</span>
+              <span className="hidden sm:inline text-sm text-text-muted">Quantity:</span>
               <QuantitySelector
+                key={selectorKey}
                 value={item.quantity}
                 onChange={handleQuantityChange}
                 stock={stockQuantity}
@@ -152,16 +159,16 @@ const CartItem = ({ item }) => {
             </div>
 
             {/* Price */}
-            <div className="text-right">
+            <div className="text-left sm:text-right">
               <PriceDisplay 
-                price={item.sale_price || item.price} 
-                originalPrice={item.mrp && item.mrp > (item.sale_price || item.price) ? item.mrp : null}
+                price={getPrice(item)}
+                originalPrice={getOriginalPrice(item)}
                 size="md" 
                 showDiscount={false}
               />
               {item.quantity > 1 && (
                 <p className="text-sm text-gray-600 mt-1">
-                  Subtotal: ₹{subtotal.toFixed(2)}
+                  Subtotal: {formatCurrency(subtotal)}
                 </p>
               )}
             </div>
@@ -200,7 +207,7 @@ CartItem.propTypes = {
   item: PropTypes.shape({
     id: PropTypes.string.isRequired,
     quantity: PropTypes.number.isRequired,
-    price: PropTypes.number.isRequired,
+    price: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
     product: PropTypes.shape({
       slug: PropTypes.string,
       name: PropTypes.string,

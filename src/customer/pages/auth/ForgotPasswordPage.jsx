@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
       setResendTimer(60);
       showToast('OTP sent to your email', 'success');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to send OTP', 'error');
+      showToast(err.message || 'Failed to send OTP', 'error');
     } finally {
       setLoading(false);
     }
@@ -53,12 +53,13 @@ export default function ForgotPasswordPage() {
     setLoading(true);
 
     try {
-      // Just verify OTP, don't reset password yet
+      // Check the OTP with the server; it is used up only when the password is reset
+      await authService.verifyResetOTP(email, otpValue);
       setOtp(otpValue);
       setStep('reset');
       showToast('OTP verified successfully', 'success');
     } catch (err) {
-      showToast('Invalid OTP', 'error');
+      showToast(err.message || 'Invalid OTP', 'error');
       setOtp('');
     } finally {
       setLoading(false);
@@ -91,7 +92,7 @@ export default function ForgotPasswordPage() {
       showToast('Password reset successful! Please login with your new password', 'success');
       navigate('/login');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to reset password', 'error');
+      showToast(err.message || 'Failed to reset password', 'error');
     } finally {
       setLoading(false);
     }
@@ -108,14 +109,14 @@ export default function ForgotPasswordPage() {
       setOtp('');
       showToast('New OTP sent to your email', 'success');
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to resend OTP', 'error');
+      showToast(err.message || 'Failed to resend OTP', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex items-center justify-center leaf-page py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full">
         {/* Header */}
         <div className="text-center mb-8">
@@ -138,7 +139,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         {/* Form */}
-        <div className="bg-white rounded-lg border border-gray-200 p-8">
+        <div className="bg-white rounded-2xl border border-border-light shadow-lg p-6 sm:p-8">
           {step === 'email' && (
             <form onSubmit={handleRequestOTP} className="space-y-6">
               <Input

@@ -42,7 +42,7 @@ export default function ProfilePage() {
       updateUser(response.profile);
       showToast('Profile updated successfully', 'success');
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to update profile', 'error');
+      showToast(error.message || 'Failed to update profile', 'error');
     } finally {
       setLoading(false);
     }

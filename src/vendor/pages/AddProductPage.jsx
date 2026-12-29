@@ -37,23 +37,12 @@ export default function AddProductPage() {
   const fetchCategories = async () => {
     setCategoriesLoading(true);
     try {
-      console.log('Fetching categories...');
       const response = await vendorService.getVendorCategories();
-      console.log('Categories response:', response);
-      
-      // Check if response exists and has categories
-      if (response && response.categories) {
-        setCategories(response.categories);
-        console.log('Loaded categories:', response.categories.length);
-      } else {
-        console.warn('No categories found in response:', response);
-        setCategories([]);
-        showToast('No categories available', 'warning');
-      }
+      setCategories(response.categories || []);
     } catch (error) {
       console.error('Failed to load categories:', error);
       setCategories([]);
-      showToast('Failed to load categories: ' + (error.response?.data?.message || error.message), 'error');
+      showToast('Failed to load categories: ' + error.message, 'error');
     } finally {
       setCategoriesLoading(false);
     }
@@ -82,6 +71,7 @@ export default function AddProductPage() {
 
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
+    e.target.value = ''; // so the same file can be picked again
     
     if (files.length + imageFiles.length > 5) {
       showToast('You can upload maximum 5 images', 'error');
@@ -90,7 +80,6 @@ export default function AddProductPage() {
 
     // Validate each file
     const validFiles = [];
-    const previews = [];
 
     files.forEach(file => {
       if (!file.type.startsWith('image/')) {
@@ -104,22 +93,15 @@ export default function AddProductPage() {
       }
 
       validFiles.push(file);
-      
-      // Create preview
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        previews.push(reader.result);
-        if (previews.length === validFiles.length) {
-          setImagePreviews(prev => [...prev, ...previews]);
-        }
-      };
-      reader.readAsDataURL(file);
     });
 
+    // Previews stay in the same order as the files, the first one is the main image
+    setImagePreviews(prev => [...prev, ...validFiles.map(file => URL.createObjectURL(file))]);
     setImageFiles(prev => [...prev, ...validFiles]);
   };
 
   const removeImage = (index) => {
+    URL.revokeObjectURL(imagePreviews[index]);
     setImageFiles(prev => prev.filter((_, i) => i !== index));
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
@@ -184,10 +166,13 @@ export default function AddProductPage() {
 
       const response = await vendorService.createProduct(submitData);
       
-      showToast('Product created successfully!', 'success');
+      showToast(
+        response.failed_images ? response.message : 'Product created successfully!',
+        response.failed_images ? 'warning' : 'success'
+      );
       setTimeout(() => navigate('/vendor/products'), 1500);
     } catch (error) {
-      showToast(error.response?.data?.message || 'Failed to create product', 'error');
+      showToast(error.message || 'Failed to create product', 'error');
     } finally {
       setLoading(false);
     }
@@ -206,7 +191,7 @@ export default function AddProductPage() {
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Basic Information</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
-              label="Product Name *"
+              label="Product Name"
               name="name"
               value={formData.name}
               onChange={handleChange}
@@ -216,7 +201,7 @@ export default function AddProductPage() {
             />
 
             <Input
-              label="Slug *"
+              label="Slug"
               name="slug"
               value={formData.slug}
               onChange={handleChange}
@@ -280,7 +265,7 @@ export default function AddProductPage() {
           <h2 className="text-lg font-semibold text-gray-900 mb-4">Pricing</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
-              label="MRP (Maximum Retail Price) *"
+              label="MRP (Maximum Retail Price)"
               name="mrp"
               type="number"
               step="0.01"
@@ -293,7 +278,7 @@ export default function AddProductPage() {
             />
 
             <Input
-              label="Sale Price *"
+              label="Sale Price"
               name="sale_price"
               type="number"
               step="0.01"

@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../shared/hooks/useAuth';
 import { useCart } from '../../shared/hooks/useCart';
 import { useWishlist } from '../../shared/hooks/useWishlist';
 import SearchBar from './SearchBar';
 import MobileMenu from './MobileMenu';
+
+// The page you are on gets a soft green pill
+const navClass = ({ isActive }) =>
+  `px-4 py-2 rounded-full text-sm font-medium transition-colors ${
+    isActive ? 'bg-primary-50 text-primary-600' : 'text-text-muted hover:text-primary-600 hover:bg-primary-50'
+  }`;
 
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -31,17 +37,17 @@ const Header = () => {
   };
 
   return (
-    <header className="bg-white shadow-md sticky top-0 z-40 border-b border-border-light">
+    <header className="bg-white shadow-sm sticky top-0 z-40 border-b border-border-light">
       <div className="container mx-auto px-4">
         {/* Top bar */}
         <div className="flex items-center justify-between py-4">
           {/* Logo */}
-          <Link to="/" className="flex items-center gap-2">
-            <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center shadow-md">
+          <Link to="/" className="flex items-center gap-1.5 sm:gap-2">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center shadow-md">
               <span className="text-cream-100 font-bold text-xl">🌿</span>
             </div>
             <div>
-              <h1 className="text-xl font-bold text-primary-500">GreenLeaf</h1>
+              <h1 className="text-lg sm:text-xl leading-tight font-bold text-primary-500">GreenLeaf</h1>
               <p className="text-xs text-text-muted">Nursery</p>
             </div>
           </Link>
@@ -52,11 +58,11 @@ const Header = () => {
           </div>
 
           {/* Right side icons */}
-          <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-0 sm:gap-4">
             {/* Wishlist */}
             <Link
               to="/wishlist"
-              className="relative p-2.5 hover:bg-cream-200 rounded-lg transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="relative p-2 sm:p-2.5 hover:bg-primary-50 rounded-full transition-colors min-w-[38px] sm:min-w-[44px] min-h-[44px] flex items-center justify-center"
               title="Wishlist"
               aria-label="Wishlist"
             >
@@ -78,7 +84,7 @@ const Header = () => {
             {/* Cart */}
             <Link
               to="/cart"
-              className="relative p-2.5 hover:bg-cream-200 rounded-lg transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="relative p-2 sm:p-2.5 hover:bg-primary-50 rounded-full transition-colors min-w-[38px] sm:min-w-[44px] min-h-[44px] flex items-center justify-center"
               title="Shopping Cart"
               aria-label="Shopping Cart"
             >
@@ -102,10 +108,10 @@ const Header = () => {
               <div className="relative">
                 <button
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                  className="flex items-center gap-2 p-2 hover:bg-cream-200 rounded-lg transition-colors min-h-[44px]"
+                  className="flex items-center gap-2 p-1 sm:p-2 hover:bg-primary-50 rounded-full transition-colors min-h-[44px]"
                   aria-label="User menu"
                 >
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center shadow-md">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-br from-primary-500 to-primary-600 rounded-full flex items-center justify-center shadow-md">
                     <span className="text-cream-100 font-bold text-base sm:text-lg">
                       {(user?.fullName || user?.full_name)?.charAt(0).toUpperCase() || 'U'}
                     </span>
@@ -122,7 +128,7 @@ const Header = () => {
                       className="fixed inset-0 z-10"
                       onClick={() => setIsUserMenuOpen(false)}
                     />
-                    <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white rounded-lg shadow-lg border border-border py-2 z-20">
+                    <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white rounded-xl shadow-xl border border-border-light py-2 z-20 animate-fade-in">
                       <div className="px-4 py-3 border-b border-border">
                         <p className="font-semibold text-sm text-text truncate">{user?.fullName || user?.full_name}</p>
                         <p className="text-xs text-text-muted break-words">{user?.email}</p>
@@ -154,7 +160,7 @@ const Header = () => {
             ) : (
               <Link
                 to="/login"
-                className="hidden sm:flex items-center gap-2 px-4 py-2.5 bg-primary-500 text-cream-100 rounded-lg hover:bg-primary-600 transition-colors min-h-[44px] font-medium"
+                className="hidden sm:flex items-center gap-2 px-5 py-2.5 bg-primary-500 text-white rounded-full hover:bg-primary-600 transition-colors min-h-[44px] font-medium"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -171,7 +177,7 @@ const Header = () => {
             {/* Mobile menu button */}
             <button
               onClick={() => setIsMobileMenuOpen(true)}
-              className="md:hidden p-2.5 hover:bg-cream-200 rounded-lg transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="md:hidden p-2 sm:p-2.5 hover:bg-primary-50 rounded-full transition-colors min-w-[38px] sm:min-w-[44px] min-h-[44px] flex items-center justify-center"
               aria-label="Open menu"
             >
               <svg className="w-6 h-6 text-text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -187,22 +193,22 @@ const Header = () => {
         </div>
 
         {/* Navigation */}
-        <nav className="hidden md:flex items-center gap-6 py-3 border-t border-border">
-          <Link to="/" className="text-text-muted hover:text-primary-500 font-medium transition-colors">
+        <nav className="hidden md:flex items-center gap-1 py-2 border-t border-border-light">
+          <NavLink to="/" end className={navClass}>
             Home
-          </Link>
-          <Link to="/shop" className="text-text-muted hover:text-primary-500 font-medium transition-colors">
+          </NavLink>
+          <NavLink to="/shop" className={navClass}>
             Shop
-          </Link>
-          <Link to="/about" className="text-text-muted hover:text-primary-500 font-medium transition-colors">
+          </NavLink>
+          <NavLink to="/about" className={navClass}>
             About
-          </Link>
-          <Link to="/contact" className="text-text-muted hover:text-primary-500 font-medium transition-colors">
+          </NavLink>
+          <NavLink to="/contact" className={navClass}>
             Contact
-          </Link>
-          <Link to="/track-order" className="text-text-muted hover:text-primary-500 font-medium transition-colors">
+          </NavLink>
+          <NavLink to="/track-order" className={navClass}>
             Track Order
-          </Link>
+          </NavLink>
         </nav>
       </div>
 

@@ -1,3 +1,17 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/fonts/fraunces.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -16,31 +30,78 @@
     @apply font-semibold text-primary-700;
   }
 
+  h1, h2 {
+    font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.01em;
+  }
+
   h1 {
     @apply text-3xl md:text-4xl lg:text-5xl;
   }
 
   h2 {
-    @apply text-2xl md:text-3xl lg:text-4xl;
+    @apply text-2xl md:text-3xl;
   }
 
   h3 {
-    @apply text-xl md:text-2xl lg:text-3xl;
+    @apply text-base md:text-lg;
   }
 
   h4 {
-    @apply text-lg md:text-xl lg:text-2xl;
+    @apply text-base;
+  }
+
+  /* The vendor side is a work screen: plain headings */
+  .vendor-area h1,
+  .vendor-area h2 {
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  /* Default look of form fields. Classes on the field still win. */
+  input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='hidden'])),
+  select,
+  textarea {
+    @apply rounded-lg border border-gray-300 bg-white px-3 py-2 transition-colors;
+  }
+
+  /* One-digit code boxes */
+  input[maxlength='1'] {
+    padding: 0;
+  }
+
+  input:where(:focus),
+  select:where(:focus),
+  textarea:where(:focus) {
+    @apply border-primary-500;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #2F6B3C;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #67C383;
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: #B3E1C1;
+    color: #173D22;
   }
 }
 
 @layer components {
   /* Button variants */
   .btn {
-    @apply px-4 py-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply px-4 py-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
-    @apply bg-primary-500 text-cream-100 hover:bg-primary-600 focus:ring-primary-500 active:bg-primary-700;
+    @apply bg-primary-500 text-white shadow-sm hover:bg-primary-600 hover:shadow-md focus:ring-primary-500 active:bg-primary-700;
   }
 
   .btn-secondary {
@@ -67,6 +128,20 @@
 
   .card-hover {
     @apply transition-transform duration-200 hover:shadow-lg hover:-translate-y-1;
+  }
+
+  /* Dark green band with a light leaf pattern (always use white text on it) */
+  .leaf-band {
+    background-color: #1F4D2B;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150' fill='none' stroke='white' stroke-opacity='.09' stroke-width='1.5'%3E%3Cpath d='M22 62C22 34 42 20 66 18 66 46 50 62 22 62ZM22 62 52 32M94 132c-4-24 10-40 34-46 6 24-8 42-34 46ZM94 132l22-32'/%3E%3C/svg%3E"),
+      linear-gradient(120deg, #173D22 0%, #275A32 55%, #2F6B3C 100%);
+  }
+
+  /* Soft page background for the login pages */
+  .leaf-page {
+    background-color: #FAF6EA;
+    background-image: radial-gradient(circle at 12% 10%, #D9F0E0 0, transparent 38%),
+      radial-gradient(circle at 90% 92%, #EBE3C8 0, transparent 42%);
   }
 
   /* Badge styles */
@@ -147,4 +222,20 @@
 
 .animate-scale-in {
   animation: scaleIn 0.3s ease-out;
+}
+
+/* People who ask their device for less movement get none */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-pulse {
+    animation: none !important;
+  }
 }

@@ -9,9 +9,9 @@ export default function AboutPage() {
       
       <main className="flex-1">
         {/* Hero Section */}
-        <section className="bg-gradient-to-r from-green-600 to-green-700 text-white py-20">
+        <section className="leaf-band text-white py-20">
           <div className="container mx-auto px-4 text-center">
-            <h1 className="text-4xl md:text-5xl font-bold mb-4">About GreenLeaf Nursery</h1>
+            <h1 className="text-4xl md:text-5xl font-bold mb-4 text-white">About GreenLeaf Nursery</h1>
             <p className="text-xl text-green-100 max-w-2xl mx-auto">
               Your trusted partner in bringing nature closer to home
             </p>
@@ -42,7 +42,7 @@ export default function AboutPage() {
             <h2 className="text-3xl font-bold text-gray-900 mb-12 text-center">Our Values</h2>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div className="bg-white rounded-lg p-8 shadow-md">
+              <div className="bg-white rounded-2xl p-8 shadow-md hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
                 <div className="text-4xl mb-4">🌱</div>
                 <h3 className="text-xl font-semibold text-gray-900 mb-3">Quality First</h3>
                 <p className="text-gray-700">
@@ -50,7 +50,7 @@ export default function AboutPage() {
                 </p>
               </div>
 
-              <div className="bg-white rounded-lg p-8 shadow-md">
+              <div className="bg-white rounded-2xl p-8 shadow-md hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
                 <div className="text-4xl mb-4">💚</div>
                 <h3 className="text-xl font-semibold text-gray-900 mb-3">Customer Care</h3>
                 <p className="text-gray-700">
@@ -58,7 +58,7 @@ export default function AboutPage() {
                 </p>
               </div>
 
-              <div className="bg-white rounded-lg p-8 shadow-md">
+              <div className="bg-white rounded-2xl p-8 shadow-md hover:shadow-lg hover:-translate-y-1 transition-all duration-300">
                 <div className="text-4xl mb-4">🌍</div>
                 <h3 className="text-xl font-semibold text-gray-900 mb-3">Sustainability</h3>
                 <p className="text-gray-700">
@@ -119,9 +119,9 @@ export default function AboutPage() {
         </section>
 
         {/* CTA Section */}
-        <section className="bg-gradient-to-r from-green-600 to-green-700 py-16 text-white">
+        <section className="leaf-band py-16 text-white">
           <div className="container mx-auto px-4 text-center">
-            <h2 className="text-3xl font-bold mb-4">Ready to Start Your Green Journey?</h2>
+            <h2 className="text-3xl font-bold mb-4 text-white">Ready to Start Your Green Journey?</h2>
             <p className="text-xl text-green-100 mb-8 max-w-2xl mx-auto">
               Explore our collection and find the perfect plants for your space
             </p>

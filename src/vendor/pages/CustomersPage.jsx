@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useToast } from '../../shared/context/ToastContext';
+import { useListLoader, safePagination } from '../../shared/hooks/useListLoader';
 import { vendorService } from '../../shared/services/vendorService';
-import { formatDate } from '../../shared/utils/formatters';
+import { formatDate, formatPrice } from '../../shared/utils/formatters';
 import Input from '../../shared/components/Input';
 
 export default function CustomersPage() {
@@ -25,30 +26,27 @@ export default function CustomersPage() {
     pages: 1
   });
 
-  useEffect(() => {
-    fetchCustomers();
-  }, [pagination.page, filters]);
-
-  const fetchCustomers = async () => {
+  const fetchCustomers = async (isCurrent = () => true) => {
     setLoading(true);
     try {
-      // Note: This endpoint needs to be created in the backend
       const response = await vendorService.getCustomers({
         page: pagination.page,
         limit: pagination.limit,
         search: filters.search,
         sortBy: filters.sortBy
       });
+      if (!isCurrent()) return;
       
       setCustomers(response.customers || []);
       setStats(response.stats || stats);
-      setPagination(prev => ({ ...prev, ...response.pagination }));
+      setPagination(safePagination(response.pagination));
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('Failed to load customers:', error);
-      // For now, show empty state
       setCustomers([]);
+      showToast(error.message || 'Failed to load customers', 'error');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   };
 
@@ -56,6 +54,8 @@ export default function CustomersPage() {
     setFilters(prev => ({ ...prev, [key]: value }));
     setPagination(prev => ({ ...prev, page: 1 }));
   };
+
+  useListLoader(fetchCustomers, [pagination.page, filters], filters.search ? 300 : 0);
 
   return (
     <div className="p-6">
@@ -153,7 +153,10 @@ export default function CustomersPage() {
           </select>
 
           <button
-            onClick={() => setFilters({ search: '', sortBy: 'recent' })}
+            onClick={() => {
+              setFilters({ search: '', sortBy: 'recent' });
+              setPagination(prev => ({ ...prev, page: 1 }));
+            }}
             className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
             Clear Filters
@@ -240,7 +243,7 @@ export default function CustomersPage() {
                         {customer.total_orders || 0}
                       </td>
                       <td className="px-6 py-4 text-sm font-semibold text-gray-900">
-                        ₹{(customer.total_spent || 0).toFixed(2)}
+                        {formatPrice(customer.total_spent || 0)}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600">
                         {formatDate(customer.created_at)}

@@ -26,13 +26,10 @@ const AddressForm = ({ isOpen, onClose, onSubmit, address = null, loading = fals
   useEffect(() => {
     const fetchStates = async () => {
       try {
-        console.log('🗺️ Fetching states...');
         const response = await getStates();
-        console.log('🗺️ States response:', response);
         // Convert to array of state names for SearchableSelect
         const stateNames = (response.states || []).map(state => state.name);
         setStatesList(stateNames);
-        console.log('🗺️ States set successfully, count:', stateNames.length);
       } catch (error) {
         console.error('❌ Failed to fetch states:', error);
         // Fallback to empty array - form will still work with text input if needed
